@@ -29,15 +29,27 @@ Pilot a small robot along the ground and fire a beam straight up. A hit splits a
 
 ## Controls
 
-| Action | Keyboard | Touch |
+Keyboard (desktop):
+
+| Action | Keys |
+| --- | --- |
+| Move | ← → or A / D |
+| Fire | Space, ↑, W, J or Z |
+| Pause | P or Esc |
+| Mute | M |
+| Fullscreen | F |
+| Choose difficulty (title) | ← → or 1 / 2 / 3 |
+| Confirm / start | Enter or Space |
+
+Touch (phones and tablets) has no fixed move or fire buttons. The whole screen, including the free area under the game in portrait, is the touch surface. Only a small pause button stays visible. Pick one of three control modes under **操作設定** on the title or pause screen. The choice and sensitivities are saved in `localStorage`, and each mode shows a short hint the first time you play it.
+
+| Mode | Move | Fire |
 | --- | --- | --- |
-| Move | ← → or A / D | ◀ ▶ pad (slide your thumb between them) |
-| Fire | Space, ↑, W, J or Z | 射擊 button |
-| Pause | P or Esc | ⏸ button |
-| Mute | M | 🔊 button |
-| Fullscreen | F | ⛶ button (where the browser supports it) |
-| Choose difficulty (title) | ← → or 1 / 2 / 3 | Tap a difficulty button |
-| Confirm / start | Enter or Space | Tap the screen outside the buttons |
+| Drag + auto fire (default) | Slide a finger left or right anywhere. The robot follows the finger's relative movement (adjustable sensitivity), so the finger never covers it. | Automatic while a finger is down, stops on release |
+| Drag + tap | The first finger slides to move | Tap with any other finger (multi-touch). A quick tap with the moving finger also fires. |
+| Tilt + tap | Tilt the phone left or right, with a dead zone and adjustable sensitivity. Works in portrait and landscape. | Tap anywhere |
+
+Tilt uses `DeviceOrientationEvent`. On iOS the browser asks for motion permission when you pick the mode, or on the first tap of a later visit. If permission is denied or the device has no sensor, the game says so and switches back to drag + auto fire. Mute and fullscreen are also in the settings panel.
 
 The game pauses automatically when the tab loses focus.
 
@@ -55,7 +67,7 @@ npm test       # headless Chrome smoke test (desktop and mobile sizes)
 
 `npm test` uses `puppeteer-core` with an installed Chrome or Chromium. Set `CHROME_PATH` if it isn't found automatically. Screenshots go to `screenshots/`, or to `SCREENSHOT_DIR` if set.
 
-The smoke test covers movement, shooting, splitting, scoring, every power-up, losing lives, time-up, level clear, pause, mute, difficulty presets and per-difficulty high scores, side waves, a bot that clears all 10 levels on Normal with the real timer, and mobile layouts at 390×844, 844×390, 360×640 and 667×375 (button sizes, no overlap with the canvas, touch input, no scroll or zoom).
+The smoke test covers movement, shooting, splitting, scoring, every power-up, losing lives, time-up, level clear, pause, mute, difficulty presets and per-difficulty high scores, side waves, a bot that clears all 10 levels on Normal with the real timer, and all three touch modes with simulated touch and `deviceorientation` events (drag distance, auto fire, multi-touch tap, tilt dead zone and direction, iOS permission granted or denied, no-sensor fallback, saved settings), and mobile layouts at 390×844, 844×390, 360×640 and 667×375 (only the pause button outside the game, no scroll or zoom).
 
 ## Deployment (CI/CD)
 

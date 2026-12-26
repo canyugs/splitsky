@@ -295,6 +295,14 @@ function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, 
   await sleep(180);
   await page.screenshot({ path: OUT + '/gameplay.png' });
 
+  // desktop: keyboard only, the mouse does not move or fire, no touch settings button
+  await page.evaluate(() => { const g = Splitsky.game; Splitsky.setState('playing'); g.balls = []; g.shots.length = 0; g.wavesLeft = 1; g.waveT = 1e9; g.freezeT = 1e9; g.player.cd = 0; g.player.invuln = 999; });
+  const dx0 = await page.evaluate(() => Splitsky.game.player.x);
+  const cvr = await page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; });
+  await page.mouse.move(cvr.x + 100, cvr.y + 300); await page.mouse.down(); await page.mouse.move(cvr.x + 400, cvr.y + 300, { steps: 6 }); await page.mouse.up();
+  await sleep(300);
+  check('desktop: mouse drag/click does not move or fire', await page.evaluate(x => Math.abs(Splitsky.game.player.x - x) < 1 && Splitsky.game.shots.length === 0, dx0));
+  check('desktop: no touch settings button, keyboard hint shown', await page.evaluate(() => getComputedStyle(document.getElementById('bSet')).display === 'none' && getComputedStyle(document.getElementById('hint')).display !== 'none'));
   check('no JS errors (desktop)', errors.length === 0, errors.join(' | '));
 
   // ---------- mobile ----------
@@ -306,87 +314,197 @@ function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, 
   await m.emulate({ viewport: { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: false }, userAgent: UA });
   await m.goto(URL); await sleep(500);
   const layout = () => m.evaluate(() => {
-    const R = id => { const r = document.getElementById(id).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, vis: r.width > 0 && r.height > 0 }; };
+    const R = id => { const e = document.getElementById(id); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, vis: r.width > 0 && r.height > 0 }; };
+    const visBtns = [...document.querySelectorAll('#app button')].filter(b => b.getBoundingClientRect().width > 0).map(b => b.id);
     return { touch: document.body.classList.contains('touch'), W: Splitsky.getW(), vw: innerWidth, vh: innerHeight,
-      cv: R('cv'), bL: R('bL'), bR: R('bR'), bF: R('bF'), bPause: R('bPause'), bMute: R('bMute') };
+      cv: R('cv'), bPause: R('bPause'), bSet: R('bSet'), zone: R('zone'), visBtns, oldPads: !!document.getElementById('bL') || !!document.getElementById('bF') };
   });
   const inside = (r, L) => r.x >= 0 && r.y >= 0 && r.x + r.w <= L.vw + 0.5 && r.y + r.h <= L.vh + 0.5;
   const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   const checkLayout = (name, L) => {
-    const btns = ['bL', 'bR', 'bF', 'bPause', 'bMute'];
-    const bad = btns.filter(k => !L[k].vis || !inside(L[k], L) || overlap(L[k], L.cv));
-    check(name + ': canvas + all buttons visible, inside viewport, none covering the game', L.touch && inside(L.cv, L) && bad.length === 0, 'bad=' + bad.join(',') + ' cv=' + JSON.stringify(L.cv));
-    check(name + ': big touch targets (>=64px)', ['bL', 'bR', 'bF'].every(k => L[k].w >= 64 && L[k].h >= 64), ['bL', 'bR', 'bF'].map(k => `${k}:${L[k].w | 0}x${L[k].h | 0}`).join(' '));
+    check(name + ': no fixed move/fire buttons, only a small pause button outside the game', L.touch && !L.oldPads && L.bPause.vis && inside(L.bPause, L) && !overlap(L.bPause, L.cv) && L.bPause.w <= 44 && L.visBtns.filter(id => id !== 'bSet').join() === 'bPause', 'visible=' + L.visBtns.join(',') + ' pause=' + JSON.stringify(L.bPause));
+    check(name + ': canvas fits the viewport', inside(L.cv, L), JSON.stringify(L.cv));
   };
-  let L = await layout();
-  checkLayout('portrait 390x844', L);
-  check('portrait uses narrower world (600) for a bigger picture', L.W === 600 && L.cv.h > 300, `W=${L.W} canvas=${L.cv.w | 0}x${L.cv.h | 0}`);
-  check('viewport meta blocks zoom', await m.evaluate(() => /user-scalable=no/.test(document.querySelector('meta[name=viewport]').content) && getComputedStyle(document.body).touchAction === 'none'));
-  await m.screenshot({ path: OUT + '/mobile-portrait-title.png' });
-
-  await m.touchscreen.tap(L.cv.x + L.cv.w / 2, L.cv.y + L.cv.h / 2);
-  await sleep(200);
-  check('mobile tap starts', await m.evaluate(() => Splitsky.game.state) === 'ready');
-  await sleep(1700);
   const cdp = await m.target().createCDPSession();
   const touchAt = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
   const mid = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
-  // hold right
-  const mx0 = await m.evaluate(() => Splitsky.game.player.x);
-  await touchAt('touchStart', [mid(L.bR)]); await sleep(400); await touchAt('touchEnd', []); await sleep(50);
-  const mx1 = await m.evaluate(() => Splitsky.game.player.x);
-  check('mobile hold right moves', mx1 > mx0 + 40, `${mx0.toFixed(0)}->${mx1.toFixed(0)}`);
+  const tapEl = async sel => { const r = await m.evaluate(s => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, sel); await m.touchscreen.tap(r.x, r.y); await sleep(120); };
+  const swipe = async (mx0, mx1, y, steps, keep, id = 1, extra = []) => {
+    await touchAt('touchStart', [...extra, { x: mx0, y, id }]);
+    for (let i = 1; i <= steps; i++) { await touchAt('touchMove', [...extra, { x: mx0 + (mx1 - mx0) * i / steps, y, id }]); await sleep(16); }
+    if (!keep) await touchAt('touchEnd', extra);
+  };
+  const G = (fn, ...a) => m.evaluate(fn, ...a);
+  const quiet = () => G(() => { const g = Splitsky.game; g.balls = []; g.items = []; g.shots = []; g.player.cd = 0; g.player.invuln = 999; g.time = 60; g.wavesLeft = 1; g.waveT = 1e9; g.freezeT = 1e9; g.player.x = Splitsky.getW() / 2; }); // frozen + a pending wave: the level can't clear
+  // shots fired are counted with a hook on the shots array
+  const countShots = () => G(() => { const g = Splitsky.game; window.__shots = 0; const push = Array.prototype.push; g.shots.push = function (...a) { window.__shots += a.length; return push.apply(this, a); }; });
+  const shots = () => G(() => window.__shots);
+
+  let L = await layout();
+  checkLayout('portrait 390x844', L);
+  check('portrait uses narrower world (600) for a bigger picture', L.W === 600 && L.cv.h > 300, `W=${L.W} canvas=${L.cv.w | 0}x${L.cv.h | 0}`);
+  check('portrait has a free swipe area under the game', L.zone && L.zone.h >= 200 && L.zone.y >= L.cv.y + L.cv.h, JSON.stringify(L.zone));
+  check('viewport meta blocks zoom', await G(() => /user-scalable=no/.test(document.querySelector('meta[name=viewport]').content) && getComputedStyle(document.body).touchAction === 'none'));
+  check('default touch mode is drag + auto fire', await G(() => Splitsky.ctl.mode) === 'drag');
+  check('settings button shown on the title screen', L.bSet && L.bSet.vis && L.bSet.h >= 36, JSON.stringify(L.bSet));
+  await m.screenshot({ path: OUT + '/mobile-portrait-title.png' });
+  // settings panel from the title screen
+  await tapEl('#bSet');
+  check('settings panel opens', await G(() => document.getElementById('settings').classList.contains('open')));
+  await m.screenshot({ path: OUT + '/mobile-settings.png' });
+  const sens0 = await G(() => Splitsky.ctl.dragSens);
+  await tapEl('#sDragP');
+  check('drag sensitivity + saves', await G(() => Splitsky.ctl.dragSens) === sens0 + 0.25 && await G(() => localStorage.getItem('splitsky.dragSens')) === String(sens0 + 0.25));
+  await tapEl('#sDragM');
+  const mutedBefore = await G(() => localStorage.getItem('splitsky.muted'));
+  await tapEl('#sMute');
+  check('mute toggle in settings', await G(() => localStorage.getItem('splitsky.muted')) !== mutedBefore);
+  await tapEl('#sMute');
+  await tapEl('#sClose');
+  check('settings panel closes', await G(() => !document.getElementById('settings').classList.contains('open') && Splitsky.game.state === 'title'));
+
+  // start with a tap below the game (whole screen is the touch surface)
+  await m.touchscreen.tap(195, L.zone.y + L.zone.h / 2);
+  await sleep(250);
+  check('mobile tap starts', await G(() => Splitsky.game.state) === 'ready');
+  check('first-time control hint shown', await G(() => { const t = document.getElementById('toast'); return t.classList.contains('on') && /滑動/.test(t.textContent); }));
+  await m.screenshot({ path: OUT + '/mobile-hint.png' });
+  await sleep(1700);
+  check('state is playing', await G(() => Splitsky.game.state) === 'playing');
+
+  // ----- mode 1: drag + auto fire -----
+  await quiet(); await countShots();
+  const zy = L.zone.y + L.zone.h / 2;
+  let mx0 = await G(() => Splitsky.game.player.x);
+  await swipe(100, 190, zy, 8, true);
+  await sleep(500);
+  let mx1 = await G(() => Splitsky.game.player.x);
+  const heldFire = await G(() => Splitsky.game.shots.length > 0 || Splitsky.game.player.cd > 0);
+  await touchAt('touchEnd', []); await sleep(120);
+  const s1 = await shots();
+  const expect = 90 * 600 / L.cv.w * 1.5;
+  check('drag: swipe right moves the robot by the relative distance', mx1 - mx0 > expect * 0.8 && mx1 - mx0 < expect * 1.2, `moved ${(mx1 - mx0).toFixed(0)} expected ~${expect.toFixed(0)}`);
+  check('drag: holding the finger auto-fires', heldFire && s1 >= 1, 'shots=' + s1);
+  await sleep(400);
+  check('drag: release stops firing', await shots() === s1);
+  mx0 = await G(() => Splitsky.game.player.x);
+  await swipe(300, 200, zy, 6, false); await sleep(550);
+  mx1 = await G(() => Splitsky.game.player.x);
+  check('drag: swipe left moves left', mx1 < mx0 - 60, `${mx0 | 0}->${mx1 | 0}`);
   await sleep(200);
-  check('mobile release stops', Math.abs(await m.evaluate(() => Splitsky.game.player.x) - mx1) < 1);
-  // slide from left to right without lifting the finger
-  const s0 = await m.evaluate(() => Splitsky.game.player.x);
-  await touchAt('touchStart', [mid(L.bL)]); await sleep(300);
-  const s1 = await m.evaluate(() => Splitsky.game.player.x);
-  await touchAt('touchMove', [mid(L.bR)]); await sleep(450);
-  const s2 = await m.evaluate(() => Splitsky.game.player.x);
-  await touchAt('touchEnd', []);
-  check('slide on move pad switches direction', s1 < s0 - 20 && s2 > s1 + 40, `${s0 | 0}->${s1 | 0}->${s2 | 0}`);
-  // move + fire at the same time (two fingers)
-  await m.evaluate(() => { const G = Splitsky.game; G.player.invuln = 999; G.shots = []; G.player.cd = 0; });
-  const t0 = await m.evaluate(() => Splitsky.game.player.x);
-  await touchAt('touchStart', [{ ...mid(L.bL), id: 1 }]); await sleep(150);
-  await touchAt('touchStart', [{ ...mid(L.bL), id: 1 }, { ...mid(L.bF), id: 2 }]); await sleep(120);
-  const twoShots = await m.evaluate(() => Splitsky.game.shots.length + Splitsky.game.score);
-  await touchAt('touchEnd', []); await sleep(50);
-  const t1 = await m.evaluate(() => Splitsky.game.player.x);
-  check('multi-touch: move and fire together', t1 < t0 - 20 && twoShots > 0, `x ${t0 | 0}->${t1 | 0}`);
-  // scrolling / zoom gestures do nothing
-  await touchAt('touchStart', [{ x: 200, y: 700 }]); await touchAt('touchMove', [{ x: 200, y: 300 }]); await touchAt('touchEnd', []);
-  check('no page scroll on swipe', await m.evaluate(() => window.scrollY === 0 && document.scrollingElement.scrollTop === 0));
-  // fire splits
-  await sleep(600);
-  await m.evaluate(() => { const G = Splitsky.game; G.balls = [Splitsky.makeBall(2, G.player.x, 1, 150)]; G.balls[0].vx = 0; G.player.invuln = 999; G.shots = []; G.player.cd = 0; });
-  await m.touchscreen.tap(mid(L.bF).x, mid(L.bF).y);
-  await sleep(700);
-  check('mobile fire splits', await m.evaluate(() => Splitsky.game.balls.length) === 2, await m.evaluate(() => JSON.stringify({ st: Splitsky.game.state, b: Splitsky.game.balls.map(b => [b.s, b.x | 0, b.y | 0]), p: Splitsky.game.player.x | 0, sh: Splitsky.game.shots.length, lives: Splitsky.game.lives })));
-  await m.evaluate(() => { Splitsky.game.player.invuln = 0; });
-  await sleep(100);
+  check('drag: robot stops when the finger stops', Math.abs(await G(() => Splitsky.game.player.x) - mx1) < 1);
+  // touching on top of the game also works
+  mx0 = await G(() => Splitsky.game.player.x);
+  await swipe(L.cv.x + 60, L.cv.x + 140, L.cv.y + 100, 6, false); await sleep(300);
+  check('drag: swiping on the game picture works too', await G(() => Splitsky.game.player.x) > mx0 + 40);
+  // fire splits a balloon
+  await quiet();
+  await G(() => { const g = Splitsky.game; g.balls = [Splitsky.makeBall(2, g.player.x, 1, 150)]; g.balls[0].vx = 0; });
+  await m.touchscreen.tap(195, zy); await sleep(700);
+  check('drag: a tap fires and splits a balloon', await G(() => Splitsky.game.balls.length) === 2);
+  check('no page scroll on swipe', await G(() => window.scrollY === 0 && document.scrollingElement.scrollTop === 0));
   await m.screenshot({ path: OUT + '/mobile-portrait.png' });
-  await m.touchscreen.tap(mid(L.bPause).x, mid(L.bPause).y); await sleep(150);
-  check('mobile pause button', await m.evaluate(() => Splitsky.game.state) === 'paused');
-  await m.touchscreen.tap(L.cv.x + L.cv.w / 2, L.cv.y + L.cv.h / 2); await sleep(150);
-  check('mobile tap resumes', await m.evaluate(() => Splitsky.game.state) === 'playing');
-  const mutedBefore = await m.evaluate(() => localStorage.getItem('splitsky.muted'));
-  await m.touchscreen.tap(mid(L.bMute).x, mid(L.bMute).y); await sleep(100);
-  check('mobile mute button', await m.evaluate(() => localStorage.getItem('splitsky.muted')) !== mutedBefore);
-  await m.touchscreen.tap(mid(L.bMute).x, mid(L.bMute).y);
+
+  // pause -> settings -> switch to mode 2 through the UI
+  await tapEl('#bPause');
+  check('mobile pause button', await G(() => Splitsky.game.state) === 'paused');
+  check('settings button shown while paused', await G(() => getComputedStyle(document.getElementById('bSet')).display !== 'none'));
+  await tapEl('#bSet');
+  await tapEl('#settings [data-mode=dragtap]');
+  check('mode choice saved', await G(() => Splitsky.ctl.mode === 'dragtap' && localStorage.getItem('splitsky.ctl') === '"dragtap"'));
+  await tapEl('#sClose');
+  check('still paused after closing settings', await G(() => Splitsky.game.state) === 'paused');
+  await m.touchscreen.tap(195, zy); await sleep(150);
+  check('mobile tap resumes', await G(() => Splitsky.game.state) === 'playing');
+
+  // ----- mode 2: drag to move + tap to fire (multi-touch) -----
+  await quiet(); await countShots();
+  mx0 = await G(() => Splitsky.game.player.x);
+  await swipe(100, 220, zy, 8, true, 1);
+  await sleep(250);
+  mx1 = await G(() => Splitsky.game.player.x);
+  check('drag+tap: one finger drag moves without firing', mx1 > mx0 + 60 && await shots() === 0, `x ${mx0 | 0}->${mx1 | 0} shots=${await shots()}`);
+  // second finger taps while the first keeps dragging
+  await touchAt('touchStart', [{ x: 220, y: zy, id: 1 }, { x: 330, y: zy - 150, id: 2 }]); await sleep(60);
+  await touchAt('touchMove', [{ x: 160, y: zy, id: 1 }, { x: 330, y: zy - 150, id: 2 }]); await sleep(40);
+  await touchAt('touchEnd', [{ x: 160, y: zy, id: 1 }]); await sleep(40);
+  for (let i = 1; i <= 4; i++) { await touchAt('touchMove', [{ x: 160 - i * 15, y: zy, id: 1 }]); await sleep(16); }
+  await sleep(250);
+  const mx2 = await G(() => Splitsky.game.player.x);
+  check('drag+tap: second finger fires while the first keeps moving', await shots() >= 1 && mx2 < mx1 - 60, `shots=${await shots()} x ${mx1 | 0}->${mx2 | 0}`);
+  await touchAt('touchEnd', []); await sleep(100);
+  await G(() => { Splitsky.game.player.cd = 0; Splitsky.game.shots.length = 0; window.__shots = 0; });
+  await m.touchscreen.tap(195, zy); await sleep(120);
+  check('drag+tap: a quick single tap also fires', await shots() === 1);
+
+  // ----- mode 3: tilt + tap -----
+  check('tilt math: portrait gamma 20 -> right 20°', Math.abs(await G(() => Splitsky.screenTilt(0, 20, 0)) - 20) < 0.5);
+  check('tilt math: landscape (90°) beta 15 -> right 15°', Math.abs(await G(() => Splitsky.screenTilt(15, -60, 90)) - 15) < 0.5);
+  check('tilt math: landscape (270°) beta 15 -> left 15°', Math.abs(await G(() => Splitsky.screenTilt(15, 60, 270)) + 15) < 0.5);
+  check('tilt math: upside down gamma 20 -> left', await G(() => Splitsky.screenTilt(0, 20, 180)) < -19);
+  check('tilt math: phone held upright still reads side tilt', await G(() => Splitsky.screenTilt(80, 30, 0)) > 3);
+  // unsupported (no sensor events) -> falls back to drag with a message
+  await tapEl('#bPause'); await tapEl('#bSet');
+  await tapEl('#settings [data-mode=tilt]');
+  await sleep(1800);
+  check('tilt without sensor data falls back to drag with a message', await G(() => Splitsky.ctl.mode === 'drag' && /不支援/.test(document.getElementById('setMsg').textContent)));
+  // iOS-style permission denied -> fallback
+  await G(() => { DeviceOrientationEvent.requestPermission = () => Promise.resolve('denied'); });
+  await tapEl('#settings [data-mode=tilt]'); await sleep(200);
+  check('tilt permission denied falls back to drag with a message', await G(() => Splitsky.ctl.mode === 'drag' && /權限/.test(document.getElementById('setMsg').textContent)));
+  // iOS-style permission granted, with sensor data
+  await G(() => {
+    window.__permAsked = 0;
+    DeviceOrientationEvent.requestPermission = () => { window.__permAsked++; return Promise.resolve('granted'); };
+    window.__tiltIv = setInterval(() => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: window.__beta || 0, gamma: window.__gamma || 0 })), 50);
+  });
+  await tapEl('#settings [data-mode=tilt]'); await sleep(400);
+  check('tilt permission requested on tap and enabled', await G(() => window.__permAsked === 1 && Splitsky.ctl.mode === 'tilt' && Splitsky.ctl.tiltOk));
+  await tapEl('#sClose'); await m.touchscreen.tap(195, zy); await sleep(150);
+  check('resumed after enabling tilt', await G(() => Splitsky.game.state) === 'playing');
+  await quiet(); await countShots();
+  const tiltMove = async (gamma, ms) => { await G(g => { window.__gamma = g; }, gamma); await sleep(120); const a = await G(() => Splitsky.game.player.x); await sleep(ms); return (await G(() => Splitsky.game.player.x)) - a; };
+  const dz = await tiltMove(2, 300);
+  const right = await tiltMove(20, 400);
+  const half = await tiltMove(11.5, 400);
+  await G(() => { Splitsky.game.player.x = Splitsky.getW() / 2; });
+  const left = await tiltMove(-25, 400);
+  await G(() => { window.__gamma = 0; });
+  check('tilt: inside the dead zone the robot stays', Math.abs(dz) < 1, 'dx=' + dz.toFixed(1));
+  check('tilt right moves right, left moves left', right > 60 && left < -60, `right=${right | 0} left=${left | 0}`);
+  check('tilt: smaller angle moves slower (analog)', half > 10 && half < right * 0.75, `half=${half | 0} full=${right | 0}`);
+  check('tilt: no firing without a tap', await shots() === 0);
+  await m.touchscreen.tap(195, zy); await sleep(120);
+  check('tilt: tap fires', await shots() === 1);
+  await sleep(200);
+  await G(() => clearInterval(window.__tiltIv));
+  // settings persist across reloads
+  await m.reload(); await sleep(500);
+  check('touch mode persists after reload', await G(() => Splitsky.ctl.mode === 'tilt' && !Splitsky.ctl.tiltOk));
+  await G(() => { Splitsky.applyMode('drag'); Splitsky.startGame(); });
+  await sleep(1800);
+  await G(() => { Splitsky.game.player.invuln = 999; });
 
   // rotate to landscape mid-game: world rescales, everything stays in bounds
   await m.setViewport({ width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: true });
   await sleep(400);
   L = await layout();
   checkLayout('landscape 844x390', L);
-  check('landscape uses full world and taller canvas', L.W === 800 && L.cv.h > 320, `W=${L.W} canvas=${L.cv.w | 0}x${L.cv.h | 0}`);
-  check('rotation keeps objects in bounds', await m.evaluate(() => { const G = Splitsky.game, W = Splitsky.getW(); return G.balls.every(b => b.x >= 0 && b.x <= W) && G.player.x > 0 && G.player.x < W; }));
-  await m.evaluate(() => { Splitsky.loadLevel(3, false); Splitsky.setState('playing'); Splitsky.game.player.invuln = 0; });
+  check('landscape uses full world and taller canvas', L.W === 800 && L.cv.h > 340, `W=${L.W} canvas=${L.cv.w | 0}x${L.cv.h | 0}`);
+  check('rotation keeps objects in bounds', await G(() => { const g = Splitsky.game, W = Splitsky.getW(); return g.balls.every(b => b.x >= 0 && b.x <= W) && g.player.x > 0 && g.player.x < W; }));
+  mx0 = await G(() => Splitsky.game.player.x);
+  await swipe(L.cv.x + 300, L.cv.x + 450, 200, 8, false); await sleep(300);
+  check('landscape: drag moves', await G(() => Splitsky.game.player.x) > mx0 + 60);
+  await G(() => { Splitsky.loadLevel(3, false); Splitsky.setState('playing'); Splitsky.game.player.invuln = 0; });
   await sleep(900);
   await m.screenshot({ path: OUT + '/mobile-landscape.png' });
-  // small phone portrait
+  await G(() => Splitsky.setState('paused'));
+  await sleep(100);
+  await tapEl('#bSet');
+  await m.screenshot({ path: OUT + '/mobile-landscape-settings.png' });
+  check('landscape: settings panel fits the screen', await G(() => { const r = document.querySelector('#settings .panel').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && document.querySelector('#settings .panel').scrollHeight <= r.height + 1; }));
+  await tapEl('#sClose');
+  // small phones
   await m.setViewport({ width: 360, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: false });
   await sleep(300);
   checkLayout('small portrait 360x640', await layout());

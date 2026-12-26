@@ -30,33 +30,57 @@
   .btn.small{width:38px;height:38px;border-radius:10px}
   .btn svg{width:55%;height:55%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
   .btn.on{background:rgba(255,255,255,.24)}
-  .pad{display:none}
-  #padL{grid-area:padL;gap:10px}
-  #padR{grid-area:padR}
-  .btn.move{width:84px;height:76px;border-radius:18px}
-  .btn.fire{width:132px;height:76px;border-radius:18px;background:#ff6b8b;color:#fff;font-weight:800;font-size:18px;letter-spacing:.1em;box-shadow:none}
-  .btn.fire.on{background:#ff9fb3}
-  #bFs{display:none}
+  #cvwrap{position:relative}
+  #bSet{display:none;position:absolute;left:8px;top:8px;width:auto;height:40px;padding:0 14px;border-radius:12px;font-size:14px;font-weight:700;
+    background:rgba(13,17,34,.78);gap:6px}
+  body.touch.showset #bSet{display:flex}
+  #toast{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:max-content;max-width:90%;box-sizing:border-box;padding:10px 16px;border-radius:12px;
+    background:rgba(13,17,34,.86);box-shadow:0 0 0 1px rgba(255,255,255,.14);color:#fff;font-size:14px;font-weight:600;line-height:1.5;text-align:center;
+    pointer-events:none;opacity:0;transition:opacity .25s}
+  #toast.on{opacity:1}
+  #zone{display:none}
+  #bFs,#bMute.tch{display:none}
   body.touch #hint{display:none}
-  body.touch .pad{display:flex;align-items:center}
-  body.touch.canfs #bFs{display:flex}
-  body.touch.portrait #app{grid-template-areas:"stage stage" "padL padR";grid-template-columns:1fr 1fr;justify-content:stretch;align-content:center}
-  body.touch.portrait #padL{justify-self:start}
-  body.touch.portrait #padR{justify-self:end}
-  body.touch.landscape #app{grid-template-areas:"padL stage padR";grid-template-columns:auto auto auto;align-items:end;column-gap:12px}
-  body.touch.landscape #padL,body.touch.landscape #padR{align-self:end}
-  body.touch.landscape #padR{flex-direction:column;justify-content:space-between;align-items:center;width:118px}
-  body.touch.landscape #padL{align-items:flex-end;gap:8px}
-  body.touch.landscape #toolBtns{gap:5px;margin:0}
-  body.touch.landscape .btn.small{width:36px;height:36px}
-  body.touch.landscape .btn.move{width:68px;height:92px}
-  body.touch.landscape .btn.fire{width:118px;height:104px}
+  body.touch #bMute,body.touch #bFs{display:none}
+  body.touch.portrait #app{grid-template-rows:auto 1fr;grid-template-areas:"stage" "zone";align-content:stretch}
+  body.touch.portrait #zone{grid-area:zone;display:flex;align-items:center;justify-content:center;align-self:stretch;justify-self:stretch;
+    border-radius:18px;border:1.5px dashed rgba(255,255,255,.12);color:#6f789f;font-size:14px;text-align:center;padding:12px;line-height:1.6;min-height:60px}
+  body.touch.landscape #stage{flex-direction:row;align-items:flex-start}
+  body.touch.landscape #tools{flex-direction:column;justify-content:flex-start;min-height:0}
+  body.touch.landscape #toolBtns{margin:0;flex-direction:column}
+  #settings{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;background:rgba(5,8,20,.72)}
+  #settings.open{display:flex}
+  #settings .panel{width:calc(100% - 28px);max-width:380px;max-height:calc(100% - 20px);overflow:auto;box-sizing:border-box;padding:16px;border-radius:18px;
+    background:#1a2142;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 20px 50px rgba(0,0,0,.5)}
+  #settings h2{margin:0 0 10px;font-size:18px;text-align:center}
+  #settings .modes{display:grid;gap:8px}
+  #settings .mode{display:block;text-align:left;padding:10px 12px;border-radius:12px;min-height:52px;width:100%}
+  #settings .mode b{display:block;font-size:15px}
+  #settings .mode span{display:block;font-size:12px;color:#9aa3c7;margin-top:2px}
+  #settings .mode.sel{background:rgba(95,212,180,.18);box-shadow:inset 0 0 0 2px #5fd4b4}
+  #settings .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:14px}
+  #settings .row .btn{min-width:44px;height:44px;font-size:20px;font-weight:700}
+  #settings .row output{min-width:52px;text-align:center;font-weight:700}
+  #settings .row.dis{opacity:.4}
+  #settings .acts .btn{flex:1;font-size:15px;font-weight:700;padding:0 8px}
+  #settings #sClose{background:#5fd4b4;color:#0d1122}
+  #setMsg{margin-top:10px;font-size:13px;color:#ffc94d;min-height:0;text-align:center}
+  @media (orientation:landscape) and (max-height:520px){
+    #settings .panel{max-width:660px;padding:12px}
+    #settings .modes{grid-template-columns:repeat(3,1fr)}
+    #settings h2{margin-bottom:6px;font-size:16px}
+    #settings .row{margin-top:6px}
+  }
 </style>
 </head>
 <body>
 <div id="app">
   <div id="stage">
-    <canvas id="cv" width="800" height="500" aria-label="Splitsky 遊戲畫面"></canvas>
+    <div id="cvwrap">
+      <canvas id="cv" width="800" height="500" aria-label="Splitsky 遊戲畫面"></canvas>
+      <button class="btn" id="bSet" aria-label="操作設定"><svg viewBox="0 0 24 24" style="width:18px;height:18px"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>操作設定</button>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </div>
     <div id="tools">
       <div id="hint"><b>← →</b>/<b>A D</b> 移動　<b>空白</b>/<b>↑</b> 射擊　<b>P</b> 暫停　<b>M</b> 靜音　<b>F</b> 全螢幕　<b>Enter</b> 確認</div>
       <div class="grp" id="toolBtns">
@@ -66,12 +90,20 @@
       </div>
     </div>
   </div>
-  <div class="pad" id="padL">
-    <button class="btn move" id="bL" aria-label="左移"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button class="btn move" id="bR" aria-label="右移"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-  </div>
-  <div class="pad" id="padR">
-    <button class="btn fire" id="bF" aria-label="射擊">射擊</button>
+  <div id="zone"></div>
+</div>
+<div id="settings" role="dialog" aria-modal="true" aria-label="操作設定">
+  <div class="panel">
+    <h2>手機操作方式</h2>
+    <div class="modes">
+      <button class="btn mode" data-mode="drag"><b>拖曳＋自動射擊</b><span>任何地方左右滑動移動，按住自動連射</span></button>
+      <button class="btn mode" data-mode="dragtap"><b>拖曳＋點擊射擊</b><span>一指滑動移動，另一指點擊射擊</span></button>
+      <button class="btn mode" data-mode="tilt"><b>傾斜＋點擊射擊</b><span>左右傾斜手機移動，點畫面射擊</span></button>
+    </div>
+    <div class="row" id="rowDrag"><span>拖曳靈敏度</span><span style="display:flex;align-items:center;gap:6px"><button class="btn" id="sDragM" aria-label="降低拖曳靈敏度">−</button><output id="oDrag"></output><button class="btn" id="sDragP" aria-label="提高拖曳靈敏度">＋</button></span></div>
+    <div class="row" id="rowTilt"><span>傾斜靈敏度</span><span style="display:flex;align-items:center;gap:6px"><button class="btn" id="sTiltM" aria-label="降低傾斜靈敏度">−</button><output id="oTilt"></output><button class="btn" id="sTiltP" aria-label="提高傾斜靈敏度">＋</button></span></div>
+    <div id="setMsg" role="status"></div>
+    <div class="row acts"><button class="btn" id="sMute">音效：開</button><button class="btn" id="sFs">全螢幕</button><button class="btn" id="sClose">完成</button></div>
   </div>
 </div>
 <script>
@@ -196,7 +228,7 @@ const Snd = {
 // ---------- canvas & sizing ----------
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const appEl = document.getElementById('app'), toolsEl = document.getElementById('tools');
-const toolBtns = document.getElementById('toolBtns'), padLEl = document.getElementById('padL'), padREl = document.getElementById('padR');
+const toolBtns = document.getElementById('toolBtns');
 let scale = 1, dpr = 1;
 function setWorldWidth(nw) {
   if (nw === W) return;
@@ -215,24 +247,18 @@ function resize() {
   const portrait = vh > vw * 1.05;
   document.body.classList.toggle('portrait', isT && portrait);
   document.body.classList.toggle('landscape', isT && !portrait);
-  // landscape phones: pause/mute/fullscreen move to the right column so the game gets the full height
-  if (isT && !portrait) { if (toolBtns.parentNode !== padREl) padREl.insertBefore(toolBtns, padREl.firstChild); }
-  else if (toolBtns.parentNode !== toolsEl) toolsEl.appendChild(toolBtns);
-  toolsEl.style.display = (isT && !portrait) ? 'none' : '';
   setWorldWidth(isT && portrait ? 600 : BASE_W);
   const cs = getComputedStyle(appEl);
   const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
   const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
   let availW = vw - padX, availH = vh - padY;
-  if (!(isT && !portrait)) availH -= toolsEl.offsetHeight + 8;
-  if (isT && portrait) availH -= padLEl.offsetHeight + 8;
-  if (isT && !portrait) availW -= padLEl.offsetWidth + padREl.offsetWidth + 24;
+  // landscape phones: the small pause button sits in a narrow column beside the game, elsewhere in a row below it
+  if (isT && !portrait) availW -= toolsEl.offsetWidth + 8; else availH -= toolsEl.offsetHeight + 8;
+  if (isT && portrait) availH -= 60 + 8; // keep at least a strip of free swipe area under the game
   scale = Math.max(0.2, Math.min(availW / W, availH / H));
   const cw = Math.floor(W * scale), ch = Math.floor(H * scale);
   cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
   cv.width = Math.floor(cw * dpr); cv.height = Math.floor(ch * dpr);
-  if (isT && !portrait) padREl.style.height = padLEl.style.height = ch + 'px';
-  else padREl.style.height = padLEl.style.height = '';
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 100));
@@ -347,7 +373,7 @@ function spawnWave() {
 // ---------- input ----------
 const keys = { left: false, right: false, fire: false };
 let fireQueued = false; // latch quick taps that press+release within one frame
-const touch = { left: false, right: false, fire: false };
+const touch = { left: false, right: false, fire: false, dx: 0 }; // dx: pending drag distance in world units
 function confirmAction() {
   Snd.init();
   const st = game.state;
@@ -381,44 +407,14 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
 window.addEventListener('blur', () => {
-  keys.left = keys.right = keys.fire = false; touch.left = touch.right = touch.fire = false;
+  keys.left = keys.right = keys.fire = false; touch.left = touch.right = false; resetTouch();
   if (game.state === 'playing') togglePause();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'playing') togglePause(); });
 
-function bindHold(id, prop, onDown) {
-  const el = document.getElementById(id);
-  const down = e => { e.preventDefault(); Snd.init(); touch[prop] = true; el.classList.add('on'); if (onDown) onDown(); try { el.setPointerCapture(e.pointerId); } catch (_) {} };
-  const up = e => { e.preventDefault(); touch[prop] = false; el.classList.remove('on'); };
-  el.addEventListener('pointerdown', down);
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
-  el.addEventListener('contextmenu', e => e.preventDefault());
-}
-// move pad: one zone for both arrows, so the thumb can slide between left and right without lifting
-const padPointers = new Map();
-const bLEl = document.getElementById('bL'), bREl = document.getElementById('bR');
-function updatePad() {
-  const rl = bLEl.getBoundingClientRect(), rrc = bREl.getBoundingClientRect();
-  const mid = (rl.right + rrc.left) / 2;
-  let l = false, r = false;
-  for (const x of padPointers.values()) { if (x < mid) l = true; else r = true; }
-  touch.left = l; touch.right = r;
-  bLEl.classList.toggle('on', l); bREl.classList.toggle('on', r);
-}
-padLEl.addEventListener('pointerdown', e => {
-  e.preventDefault(); Snd.init(); enableTouchUI();
-  if (game.state === 'title') { const rr2 = bREl.getBoundingClientRect(); cycleDifficulty(e.clientX < rr2.left ? -1 : 1); return; }
-  padPointers.set(e.pointerId, e.clientX); updatePad();
-  try { padLEl.setPointerCapture(e.pointerId); } catch (_) {}
-});
-padLEl.addEventListener('pointermove', e => { if (padPointers.has(e.pointerId)) { padPointers.set(e.pointerId, e.clientX); updatePad(); } });
-const padUp = e => { if (padPointers.delete(e.pointerId)) updatePad(); };
-['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => padLEl.addEventListener(t, padUp));
-padLEl.addEventListener('contextmenu', e => e.preventDefault());
-bindHold('bF', 'fire', () => { if (game.state === 'playing') fireQueued = true; else if (game.state !== 'ready') confirmAction(); });
 // small buttons act on pointerup (counts as a user gesture for fullscreen on mobile, and is not affected by double-tap blocking)
 function onTap(id, fn) {
-  const el = document.getElementById(id);
+  const el = typeof id === 'string' ? document.getElementById(id) : id;
   el.addEventListener('pointerdown', e => e.preventDefault());
   el.addEventListener('pointerup', e => { e.preventDefault(); fn(); });
   el.addEventListener('contextmenu', e => e.preventDefault());
@@ -450,16 +446,175 @@ function diffPills() {
   const w = 118, h = 36, gap = 14, x0 = W / 2 - (w * 3 + gap * 2) / 2;
   return DIFF_KEYS.map((k, i) => ({ k, x: x0 + i * (w + gap), y: 350, w, h }));
 }
-cv.addEventListener('pointerdown', e => {
-  e.preventDefault();
+// ---------- touch control modes (keyboard is unaffected) ----------
+const MODES = {
+  drag: { name: '拖曳＋自動射擊', hint: '在畫面任何地方左右滑動來移動<br>手指按住會自動連射，放開就停' },
+  dragtap: { name: '拖曳＋點擊射擊', hint: '一指左右滑動來移動<br>用另一指點畫面射擊（單指輕點也能射）' },
+  tilt: { name: '傾斜＋點擊射擊', hint: '左右傾斜手機來移動<br>點畫面任何地方射擊' },
+};
+const ZONE_TXT = { drag: '↔ 在這裡左右滑動移動<br>按住自動射擊', dragtap: '↔ 一指在這裡滑動移動<br>另一指點擊射擊', tilt: '左右傾斜手機移動<br>點這裡或畫面射擊' };
+const ctl = {
+  mode: MODES[store.get('splitsky.ctl', 'drag')] ? store.get('splitsky.ctl', 'drag') : 'drag',
+  dragSens: clamp(+store.get('splitsky.dragSens', 1.5) || 1.5, 0.5, 3),
+  tiltSens: clamp(+store.get('splitsky.tiltSens', 1) || 1, 0.5, 2),
+  tilt: 0, tiltSeen: false, tiltOk: false, tiltPending: false,
+};
+const TILT_DEAD = 3, TILT_FULL = 20; // degrees: dead zone, angle for full speed at sensitivity 1
+const ptrs = new Map(); // active touch pointers: id -> { x, x0, y0, t0, moved, role }
+let movePtr = null;
+function resetTouch() { ptrs.clear(); movePtr = null; touch.fire = false; touch.dx = 0; }
+function updateTouchFire() {
+  let f = false;
+  for (const P of ptrs.values()) if (ctl.mode === 'drag' || P.role === 'fire') f = true;
+  touch.fire = f;
+}
+const toastEl = document.getElementById('toast');
+let toastTimer = 0;
+function showToast(html, ms) {
+  toastEl.innerHTML = html; toastEl.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('on'), ms || 3500);
+}
+function maybeShowHint() {
+  if (!isTouch()) return;
+  const k = 'splitsky.hint.' + ctl.mode;
+  if (store.get(k, false)) return;
+  store.set(k, true);
+  showToast(MODES[ctl.mode].hint, 5000);
+}
+function screenAngle() {
+  const so = screen.orientation;
+  const a = so && typeof so.angle === 'number' ? so.angle : (+window.orientation || 0);
+  return ((Math.round(a / 90) * 90) % 360 + 360) % 360;
+}
+// How far the screen's right edge points down, in degrees, for any way the phone is held.
+// Uses the gravity direction from beta/gamma, so portrait, landscape and upside-down all map the same way.
+function screenTilt(beta, gamma, angle) {
+  const b = beta * Math.PI / 180, g = gamma * Math.PI / 180;
+  const ux = -Math.cos(b) * Math.sin(g), uy = Math.sin(b); // "up" in device coordinates
+  const a = angle === undefined ? screenAngle() : angle;
+  const t = a === 90 ? uy : a === 180 ? ux : a === 270 ? -uy : -ux;
+  return Math.asin(clamp(t, -1, 1)) * 180 / Math.PI;
+}
+function tiltAxis() {
+  const m = Math.abs(ctl.tilt), full = TILT_FULL / ctl.tiltSens;
+  if (m < TILT_DEAD) return 0;
+  return Math.sign(ctl.tilt) * Math.min(1, (m - TILT_DEAD) / (full - TILT_DEAD));
+}
+window.addEventListener('deviceorientation', e => {
+  if (e.beta == null || e.gamma == null) return;
+  ctl.tiltSeen = true; ctl.tilt = screenTilt(e.beta, e.gamma);
+});
+const setMsgEl = document.getElementById('setMsg');
+function setMsg(t) { setMsgEl.textContent = t || ''; }
+function applyMode(m) {
+  ctl.mode = m; store.set('splitsky.ctl', m); resetTouch();
+  document.getElementById('zone').innerHTML = ZONE_TXT[m];
+  document.querySelectorAll('#settings .mode').forEach(b => b.classList.toggle('sel', b.dataset.mode === m));
+  document.getElementById('rowDrag').classList.toggle('dis', m === 'tilt');
+  document.getElementById('rowTilt').classList.toggle('dis', m !== 'tilt');
+}
+// must be called from a tap (iOS only shows the motion permission prompt during a user gesture)
+function enableTilt() {
+  if (ctl.tiltPending) return;
+  const fail = why => {
+    ctl.tiltPending = false; ctl.tiltOk = false; applyMode('drag');
+    const msg = why === 'denied' ? '沒有取得動作感測權限，已改回「拖曳＋自動射擊」。可在瀏覽器設定允許「動作與方向」後再選一次。'
+                                 : '這台裝置或瀏覽器不支援傾斜感測，已改回「拖曳＋自動射擊」。';
+    setMsg(msg); showToast(msg, 4500);
+  };
+  if (typeof DeviceOrientationEvent === 'undefined') { fail('unsupported'); return; }
+  ctl.tiltPending = true; setMsg('正在啟用傾斜感測器…');
+  const waitData = () => {
+    const t0 = performance.now();
+    const tick = () => {
+      if (ctl.tiltSeen) { ctl.tiltPending = false; ctl.tiltOk = true; applyMode('tilt'); setMsg('傾斜已啟用：左右傾斜手機試試看'); }
+      else if (performance.now() - t0 > 1500) fail('unsupported');
+      else setTimeout(tick, 100);
+    };
+    tick();
+  };
+  let req = null;
+  if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try { req = DeviceOrientationEvent.requestPermission(); } catch (_) { fail('denied'); return; }
+  }
+  if (req && req.then) req.then(r => { if (r === 'granted') waitData(); else fail('denied'); }, () => fail('denied'));
+  else waitData();
+}
+function chooseMode(m) {
+  Snd.init(); Snd.ui(); setMsg('');
+  if (m === 'tilt') { applyMode('tilt'); enableTilt(); }
+  else applyMode(m);
+}
+const settingsEl = document.getElementById('settings');
+function syncSettings() {
+  document.getElementById('oDrag').textContent = ctl.dragSens.toFixed(2).replace(/0$/, '') + '×';
+  document.getElementById('oTilt').textContent = ctl.tiltSens.toFixed(2).replace(/0$/, '') + '×';
+  document.getElementById('sMute').textContent = Snd.muted ? '音效：關' : '音效：開';
+  document.getElementById('sFs').style.display = canFs ? '' : 'none';
+}
+function openSettings() { Snd.init(); resetTouch(); setMsg(''); syncSettings(); settingsEl.classList.add('open'); }
+function closeSettings() { settingsEl.classList.remove('open'); Snd.ui(); }
+document.querySelectorAll('#settings .mode').forEach(b => onTap(b, () => chooseMode(b.dataset.mode)));
+const bump = (k, d, lo, hi, key) => { ctl[k] = clamp(Math.round((ctl[k] + d) * 100) / 100, lo, hi); store.set(key, ctl[k]); Snd.tick(); syncSettings(); };
+onTap('sDragM', () => bump('dragSens', -0.25, 0.5, 3, 'splitsky.dragSens'));
+onTap('sDragP', () => bump('dragSens', 0.25, 0.5, 3, 'splitsky.dragSens'));
+onTap('sTiltM', () => bump('tiltSens', -0.25, 0.5, 2, 'splitsky.tiltSens'));
+onTap('sTiltP', () => bump('tiltSens', 0.25, 0.5, 2, 'splitsky.tiltSens'));
+onTap('sMute', () => { toggleMute(); syncSettings(); });
+onTap('sFs', toggleFullscreen);
+onTap('sClose', closeSettings);
+onTap('bSet', openSettings);
+settingsEl.addEventListener('pointerdown', e => { if (e.target === settingsEl) { e.preventDefault(); closeSettings(); } });
+
+function menuTap(e) {
   if (game.state === 'title') {
     const r = cv.getBoundingClientRect();
     const wx = (e.clientX - r.left) * W / r.width, wy = (e.clientY - r.top) * H / r.height;
     const hit = diffPills().find(p => wx >= p.x - 4 && wx <= p.x + p.w + 4 && wy >= p.y - 8 && wy <= p.y + p.h + 8);
     if (hit) { setDifficulty(hit.k); Snd.init(); Snd.ui(); return; }
   }
-  if (game.state !== 'playing' && game.state !== 'ready') confirmAction();
+  confirmAction();
+}
+// the whole screen (game, free area under it in portrait) is the touch surface; buttons handle themselves
+appEl.addEventListener('pointerdown', e => {
+  if (e.target.closest('button')) return;
+  e.preventDefault(); Snd.init();
+  if (e.pointerType !== 'mouse') enableTouchUI();
+  const st = game.state;
+  if (st !== 'playing' && st !== 'ready') { menuTap(e); return; }
+  if (e.pointerType === 'mouse' && !isTouch()) return; // desktop plays with the keyboard only
+  try { appEl.setPointerCapture(e.pointerId); } catch (_) {}
+  const P = { x: e.clientX, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: 0, role: 'fire' };
+  if (ctl.mode !== 'tilt' && movePtr === null) { P.role = 'move'; movePtr = e.pointerId; }
+  ptrs.set(e.pointerId, P);
+  if ((ctl.mode === 'drag' || P.role === 'fire') && st === 'playing') fireQueued = true;
+  updateTouchFire();
 });
+appEl.addEventListener('pointermove', e => {
+  const P = ptrs.get(e.pointerId);
+  if (!P) return;
+  if (P.role === 'move') {
+    const r = cv.getBoundingClientRect();
+    touch.dx += (e.clientX - P.x) * (W / r.width) * ctl.dragSens;
+  }
+  P.x = e.clientX;
+  P.moved = Math.max(P.moved, Math.abs(e.clientX - P.x0) + Math.abs(e.clientY - P.y0));
+});
+const ptrUp = e => {
+  const P = ptrs.get(e.pointerId);
+  if (!P) return;
+  ptrs.delete(e.pointerId);
+  // drag + tap: a quick tap with the moving finger also fires, so one thumb is enough when needed
+  if (ctl.mode === 'dragtap' && P.role === 'move' && e.type === 'pointerup' && P.moved < 12 && performance.now() - P.t0 < 250 && game.state === 'playing') fireQueued = true;
+  if (movePtr === e.pointerId) {
+    movePtr = null;
+    for (const [id, Q] of ptrs) { if (ctl.mode === 'drag' || ptrs.size === 1) { Q.role = 'move'; movePtr = id; } break; }
+  }
+  updateTouchFire();
+};
+['pointerup', 'pointercancel'].forEach(t => appEl.addEventListener(t, ptrUp));
+// tilt chosen earlier: iOS asks for permission again on the first tap of a new visit
+appEl.addEventListener('pointerup', e => { if (ctl.mode === 'tilt' && !ctl.tiltOk && !ctl.tiltPending && e.pointerType !== 'mouse') enableTilt(); });
 function enableTouchUI() { if (!document.body.classList.contains('touch')) { document.body.classList.add('touch'); resize(); } }
 if (('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer:coarse)').matches)) document.body.classList.add('touch');
 window.addEventListener('touchstart', enableTouchUI, { passive: true });
@@ -469,6 +624,10 @@ function syncButtons() {
     ? '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>'
     : '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/>';
   document.getElementById('bPause').classList.toggle('on', game.state === 'paused');
+  document.body.classList.toggle('showset', game.state === 'title' || game.state === 'paused');
+  if (game.state !== 'playing' && game.state !== 'ready') resetTouch();
+  if (game.state !== 'title' && game.state !== 'paused' && settingsEl.classList.contains('open')) settingsEl.classList.remove('open');
+  if (game.state === 'ready' && game.level === 0) maybeShowHint();
 }
 
 // ---------- gameplay ----------
@@ -694,9 +853,18 @@ function updatePlayer(dt, canAct) {
   const p = game.player;
   const l = keys.left || touch.left, r = keys.right || touch.right;
   const dir = (r ? 1 : 0) - (l ? 1 : 0);
-  p.vx = dir * 240;
-  if (dir) p.face = dir;
-  p.x = clamp(p.x + p.vx * dt, p.w / 2 + 2, W - p.w / 2 - 2);
+  let vx = dir * 240;
+  if (!dir && ctl.mode === 'tilt' && ctl.tiltOk && isTouch()) vx = tiltAxis() * 270;
+  let nx = p.x + vx * dt;
+  if (touch.dx) { // drag: follow the finger's relative movement, capped so a flick can't teleport
+    const cap = 240 * 2.6 * dt, step = clamp(touch.dx, -cap, cap);
+    touch.dx -= step; nx += step; if (dt > 0) vx += step / dt;
+  }
+  const lo = p.w / 2 + 2, hi = W - p.w / 2 - 2;
+  if ((nx <= lo && touch.dx < 0) || (nx >= hi && touch.dx > 0)) touch.dx = 0;
+  p.vx = vx;
+  if (Math.abs(vx) > 5) p.face = Math.sign(vx);
+  p.x = clamp(nx, lo, hi);
   p.walk += Math.abs(p.vx) * dt * 0.06;
   if (p.cd > 0) p.cd -= dt;
   if (p.invuln > 0) p.invuln -= dt;
@@ -882,7 +1050,7 @@ function drawTitle(t) {
   }
   txt(D().desc, W / 2, 402, 12, '#b8c0e6', 'center', 500);
   if (((t * 2) | 0) % 2 === 0) txt(isTouch() ? '點選難度，點畫面其他地方開始' : '← → 選難度　Enter 或 空白鍵 開始', W / 2, 428, 17, '#ffffff', 'center', 700);
-  txt(isTouch() ? '◀ ▶ 移動（標題畫面可切換難度）　射擊鍵 發射' : '遊戲中：← → 移動　空白 射擊　P 暫停　M 靜音　F 全螢幕', W / 2, 452, 12, '#9aa3c7', 'center', 500);
+  txt(isTouch() ? `操作：${MODES[ctl.mode].name}（左上「操作設定」可切換）` : '遊戲中：← → 移動　空白 射擊　P 暫停　M 靜音　F 全螢幕', W / 2, 452, 12, '#9aa3c7', 'center', 500);
   txt(`最高分（${D().name}） ${game.best}`, W / 2, 480, 13, '#ffc94d', 'center', 700);
 }
 let shownT = 0;
@@ -939,7 +1107,7 @@ function drawOverlay(t) {
     panel(170);
     txt('暫停', W / 2, H / 2 - 40, 40, '#ffffff', 'center', 900);
     txt(isTouch() ? '點畫面或暫停鍵繼續' : '按 P / Esc / Enter 繼續', W / 2, H / 2 + 10, 16, '#b8c0e6', 'center', 500);
-    txt(Snd.muted ? '音效：關（M 切換）' : '音效：開（M 切換）', W / 2, H / 2 + 44, 13, '#9aa3c7', 'center', 500);
+    txt(isTouch() ? `操作：${MODES[ctl.mode].name}　左上「操作設定」可切換` : (Snd.muted ? '音效：關（M 切換）' : '音效：開（M 切換）'), W / 2, H / 2 + 44, 13, '#9aa3c7', 'center', 500);
   } else if (st === 'clear') {
     panel(200);
     txt('過關！', W / 2, H / 2 - 55, 42, '#5fd4b4', 'center', 900);
@@ -972,11 +1140,11 @@ function frame(now) {
   if (game.state !== shownT) { shownT = game.state; syncButtons(); }
   requestAnimationFrame(frame);
 }
-resize(); syncButtons();
+applyMode(ctl.mode); resize(); syncButtons();
 requestAnimationFrame(frame);
 
 // test / debug hook (read-only use recommended)
-window.Splitsky = { getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall };
+window.Splitsky = { getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, screenTilt, tiltAxis };
 })();
 </script>
 </body>
