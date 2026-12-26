@@ -13,7 +13,7 @@ Pilot a small robot along the ground and fire a beam straight up. A hit splits a
 - Lives, a short invincibility after a hit, a tight per-level timer, and a time bonus on clear.
 - Power-ups (12% drop chance on Normal): rapid fire, double shot, shield, time stop, and a rare extra life.
 - Three difficulties, chosen on the title screen. Each keeps its own high score.
-- High scores, the chosen difficulty and the mute setting are saved in `localStorage`.
+- High scores, the chosen difficulty and the sound settings are saved in `localStorage`.
 - All sound is synthesized with the Web Audio API. Balls bounce at a pitch that matches their size, each power-up has its own sound, and there are warnings before a power-up ends and in the last 10 seconds.
 - Original background music, also synthesized live. One theme in three arrangements (title, levels 1-5, and a tenser one for levels 6-10), 40 bars before it repeats. It speeds up in the last 10 seconds, sounds muffled during a time stop, and steps back for important sounds. Music and effects have separate switches.
 
@@ -42,9 +42,20 @@ Keyboard (desktop):
 | Choose difficulty (title) | ← → or 1 / 2 / 3 |
 | Confirm / start | Enter or Space |
 
-Music (音樂) and effects (音效) can be switched off separately under **聲音設定** (**操作設定** on touch devices) on the title or pause screen. The mute key and the speaker button silence both, and restore each to its own switch. Everything is saved in `localStorage`. Browsers only allow sound after the first key press or tap, so the title music starts then.
+The same four icon buttons sit outside the game on every device, below it or beside it on a phone in landscape:
 
-Touch (phones and tablets) has no fixed move or fire buttons. The whole screen, including the free area under the game in portrait, is the touch surface. Only a small pause button stays visible. Pick one of three control modes under **操作設定** on the title or pause screen. The choice and sensitivities are saved in `localStorage`, and each mode shows a short hint the first time you play it.
+| Button | What it does |
+| --- | --- |
+| ? | Short help: how to play, the power-ups, and the controls for your device |
+| Speaker | Silences everything, or restores it (same as M) |
+| Gear | Settings: music and effects switches, fullscreen, and the touch controls on phones |
+| Pause | Pauses and continues. Hidden when there is nothing to pause. |
+
+Opening help or settings during play pauses the game, and closing the panel leaves it on the pause screen. Close a panel with its button, Esc, or a tap outside it.
+
+Music (音樂) and effects (音效) have separate switches in the settings. The speaker button restores each to its own switch. Everything is saved in `localStorage`. Browsers only allow sound after the first key press or tap, so the title music starts then.
+
+Touch (phones and tablets) has no fixed move or fire buttons. The whole screen, including the free area under the game in portrait, is the touch surface. Pick one of three control modes in the settings. The choice and sensitivities are saved in `localStorage`, and each mode shows a short hint until you have used it once.
 
 | Mode | Move | Fire |
 | --- | --- | --- |
@@ -52,7 +63,7 @@ Touch (phones and tablets) has no fixed move or fire buttons. The whole screen, 
 | Drag + tap | The first finger slides to move | Tap with any other finger (multi-touch). A quick tap with the moving finger also fires. |
 | Tilt + tap | Tilt the phone left or right, with a dead zone and adjustable sensitivity. Works in portrait and landscape. | Tap anywhere |
 
-Tilt uses `DeviceOrientationEvent`. On iOS the browser asks for motion permission when you pick the mode, or on the first tap of a later visit. If permission is denied or the device has no sensor, the game says so and switches back to drag + auto fire. Mute and fullscreen are also in the settings panel.
+Tilt uses `DeviceOrientationEvent`. On iOS the browser asks for motion permission when you pick the mode, or on the first tap of a later visit. If permission is denied or the device has no sensor, the game says so and switches back to drag + auto fire.
 
 The game pauses automatically when the tab loses focus.
 
@@ -70,9 +81,9 @@ npm test       # headless Chrome smoke test (desktop and mobile sizes)
 
 `npm test` uses `puppeteer-core` with an installed Chrome or Chromium. Set `CHROME_PATH` if it isn't found automatically. Screenshots go to `screenshots/`, or to `SCREENSHOT_DIR` if set.
 
-The smoke test covers movement, shooting, splitting, scoring, every power-up, losing lives, time-up, level clear, pause, mute, difficulty presets and per-difficulty high scores, ball counts (no ball ever appears except by splitting), a bot that clears all 10 levels on Normal with the real timer, and all three touch modes with simulated touch and `deviceorientation` events (drag distance, auto fire, multi-touch tap, tilt dead zone and direction, iOS permission granted or denied, no-sensor fallback, saved settings), and mobile layouts at 390×844, 844×390, 360×640 and 667×375 (only the pause button outside the game, no scroll or zoom). It also renders every sound offline to check that it is audible and never clips, counts which sounds each game event plays, and checks bounce throttling, mute, pause and recovery after the audio is suspended. The music is rendered offline too (audible, no clipping, no gap or click where the loop starts over, quieter than the effects), and its live schedule, both switches, old saved settings and cost per frame are checked.
+The smoke test covers movement, shooting, splitting, scoring, every power-up, losing lives, time-up, level clear, pause, mute, difficulty presets and per-difficulty high scores, ball counts (no ball ever appears except by splitting), a bot that clears all 10 levels on Normal with the real timer, and all three touch modes with simulated touch and `deviceorientation` events (drag distance, auto fire, multi-touch tap, tilt dead zone and direction, iOS permission granted or denied, no-sensor fallback, saved settings), and mobile layouts at 390×844, 844×390, 360×640 and 667×375 (only the toolbar outside the game, no scroll or zoom), and the toolbar, help panel and title screen on desktop and four phone sizes (every button on the title, playing and pause screens, sound button against the separate switches, nothing overlapping on the title screen). It also renders every sound offline to check that it is audible and never clips, counts which sounds each game event plays, and checks bounce throttling, mute, pause and recovery after the audio is suspended. The music is rendered offline too (audible, no clipping, no gap or click where the loop starts over, quieter than the effects), and its live schedule, both switches, old saved settings and cost per frame are checked.
 
-Set `SUITE` to `desktop`, `mobile`, `audio` or `music` to run one part.
+Set `SUITE` to `desktop`, `home`, `mobile`, `audio` or `music` to run one part.
 
 ## Deployment (CI/CD)
 

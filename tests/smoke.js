@@ -1,5 +1,5 @@
 // Headless smoke test for Splitsky. Run: npm test   (env CHROME_PATH overrides the browser binary)
-// SUITE=desktop, SUITE=mobile, SUITE=audio or SUITE=music runs one independent part, so they can run at the same time.
+// SUITE=desktop, SUITE=mobile, SUITE=home, SUITE=audio or SUITE=music runs one independent part, so they can run at the same time.
 const puppeteer = require('puppeteer-core');
 const path = require('path');
 const fs = require('fs');
@@ -415,6 +415,70 @@ async function audioSuite(browser) {
   check('no JS errors (audio)', errors.length === 0, errors.join(' | '));
 }
 
+// ---- toolbar, help panel and title screen, on any layout
+const BAR = ['bHelp', 'bMute', 'bSet', 'bPause'];
+const barState = p => p.evaluate(async BAR => {
+  for (let i = 0; i < 4; i++) await new Promise(r => requestAnimationFrame(r));
+  const cv = document.getElementById('cv').getBoundingClientRect(), B = BAR.map(id => { const e = document.getElementById(id), r = e.getBoundingClientRect(); return { id, x: r.left, y: r.top, w: r.width, h: r.height, on: getComputedStyle(e).visibility === 'visible', label: e.getAttribute('aria-label'), text: e.textContent.trim() }; });
+  return { state: Splitsky.game.state, vis: B.filter(b => b.on).map(b => b.id).join(), pos: B.map(b => Math.round(b.x) + ':' + Math.round(b.y)).join(' '), silent: Splitsky.Snd.silent(),
+    ok: B.every((b, i) => b.w >= 44 && b.h >= 44 && b.label && !b.text && b.x >= 0 && b.y >= 0 && b.x + b.w <= innerWidth + 0.5 && b.y + b.h <= innerHeight + 0.5 && (b.x >= cv.right || b.y >= cv.bottom)
+      && (!i || b.x > B[i - 1].x || b.y > B[i - 1].y)) && Math.abs(B[3].x - B[2].x) + Math.abs(B[3].y - B[2].y) < 60,
+    open: ['help', 'settings'].filter(id => document.getElementById(id).classList.contains('open')).join() };
+}, BAR);
+async function toolbarChecks(p, name, tap, shot) {
+  const set = st => p.evaluate(st => { if (st === 'title') return Splitsky.setState('title'); Splitsky.loadLevel(0, false); Splitsky.setState('playing'); Splitsky.game.freezeT = 1e9; Splitsky.game.player.invuln = 999; }, st);
+  await set('title'); const home = await barState(p);
+  await set('playing'); const play = await barState(p);
+  check(name + ': toolbar is ? / sound / settings / pause, 44 px, outside the game', home.ok && play.ok && play.vis === BAR.join(), JSON.stringify(play));
+  check(name + ': pause is hidden on the title screen and nothing moves', home.vis === 'bHelp,bMute,bSet' && home.pos === play.pos, home.vis + ' | ' + home.pos + ' | ' + play.pos);
+  const res = [];
+  for (const st of ['title', 'playing']) for (const [btn, id, close] of [['#bHelp', 'help', '#hClose'], ['#bSet', 'settings', '#sClose']]) for (const how of ['button', 'outside', 'Escape']) {
+    await set(st); await barState(p); await tap(btn); const a = await barState(p);
+    if (how === 'button') await tap(close); else if (how === 'Escape') await p.keyboard.press('Escape');
+    else await p.evaluate(id => document.getElementById(id).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })), id);
+    const b = await barState(p), want = st === 'title' ? 'title' : 'paused';
+    if (a.open !== id || a.state !== want || b.open || b.state !== want) res.push([st, id, how, a.open, a.state, b.open, b.state].join('/'));
+  }
+  check(name + ': help and settings open, pause the game, and close three ways to the pause screen', res.length === 0, res.join(' '));
+  const mute = [];
+  for (const st of ['title', 'playing', 'paused']) {
+    await set(st === 'title' ? 'title' : 'playing'); if (st === 'paused') { await barState(p); await tap('#bPause'); }
+    const off = async () => { await tap('#bMute'); const b = await barState(p); return p.evaluate(b => [b.state, b.silent, document.getElementById('bMute').classList.contains('off'), document.getElementById('sMusic').textContent, document.getElementById('sSfx').textContent].join(), b); };
+    mute.push(await off(), await off());
+    if (mute.slice(-2).join('|') !== `${st},true,true,音樂：關,音效：關|${st},false,false,音樂：開,音效：開`) mute.push('BAD');
+  }
+  check(name + ': the sound button works everywhere and agrees with the two switches', !mute.includes('BAD'), mute.join('|'));
+  await set('playing'); await barState(p); await tap('#bPause'); const p1 = await barState(p); await tap('#bPause'); const p2 = await barState(p);
+  check(name + ': pause button pauses and continues', p1.state === 'paused' && p2.state === 'playing', p1.state + ' ' + p2.state);
+  await tap('#bHelp');
+  const help = await p.evaluate(() => { const e = document.querySelector('#help .panel'), r = e.getBoundingClientRect(), t = e.innerText; e.scrollTop = 1e6; const last = [...e.querySelectorAll('.tch,.dsk')].filter(x => x.offsetParent).pop().getBoundingClientRect(), c = document.getElementById('hClose').getBoundingClientRect();
+    return { fits: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, end: last.bottom <= r.bottom + 1 && c.top >= r.top && c.bottom <= r.bottom, items: ['連射', '雙發', '護盾', '暫停時間', '加命'].every(n => t.includes(n)), touch: t.includes('拖曳＋'), keys: t.includes('Enter'), split: t.includes('一分為二') }; });
+  const isT = await p.evaluate(() => document.body.classList.contains('touch'));
+  check(name + ': help is complete and can be read to the end', help.fits && help.end && help.items && help.split && help.touch === isT && help.keys === !isT, JSON.stringify(help));
+  if (shot) await p.screenshot({ path: shot });
+  await tap('#hClose');
+  // title: collect what is drawn, then let the demo balls bounce for a minute
+  await set('title');
+  const t = await p.evaluate(async () => {
+    const box = [], C = CanvasRenderingContext2D.prototype, ft = C.fillText, res = { bad: [], texts: [] }, W = Splitsky.getW();
+    for (const d of ['normal', 'hard', 'hell']) {
+      Splitsky.setDifficulty(d); await new Promise(r => requestAnimationFrame(r)); const seen = {};
+      C.fillText = function (s, x, y) { const m = this.measureText(s); seen[s] = { s, x0: x - m.width / 2, x1: x + m.width / 2, y0: y - m.actualBoundingBoxAscent, y1: y + m.actualBoundingBoxDescent }; return ft.apply(this, arguments); };
+      await new Promise(r => requestAnimationFrame(r)); await new Promise(r => requestAnimationFrame(r)); C.fillText = ft;
+      const T = Object.values(seen), P = Splitsky.diffPills().map(q => ({ s: 'pill', x0: q.x, x1: q.x + q.w, y0: q.y, y1: q.y + q.h })), names = Object.values(Splitsky.DIFFS).map(q => q.name);
+      if (d === 'normal') res.texts = T.map(b => b.s);
+      const free = [...T.filter(b => !names.includes(b.s)), ...P];
+      free.forEach((a, i) => { if (a.y1 > 466 || a.x0 < 0 || a.x1 > W) res.bad.push('out ' + a.s); free.slice(i + 1).forEach(b => { if (a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1) res.bad.push(a.s + ' x ' + b.s); }); });
+      box.push(...free);
+    }
+    Splitsky.setDifficulty('normal');
+    for (let i = 0; i < 3600; i++) { Splitsky.update(1 / 60); for (const b of Splitsky.game.demo) { const r = Splitsky.SIZES[b.s].r; for (const q of box) if (b.x + r > q.x0 && b.x - r < q.x1 && b.y + r > q.y0 - 4 && b.y - r < q.y1 + 4) res.bad.push('ball x ' + q.s); } }
+    res.bad = [...new Set(res.bad)]; return res;
+  });
+  check(name + ': title screen has no overlaps, balls stay clear of text and buttons', t.bad.length === 0, t.bad.join(' | '));
+  check(name + ': title screen shows only name, difficulty, start and best', t.texts.length === 8 && t.texts.some(s => s.includes('開始')) && t.texts.some(s => s.includes('最高分')), t.texts.join(' / '));
+}
+
 (async () => {
   const browser = await puppeteer.launch({ executablePath: findChrome(), headless: 'new', args: ['--autoplay-policy=no-user-gesture-required', '--no-sandbox'] });
   const suite = process.env.SUITE || 'all';
@@ -672,16 +736,40 @@ async function audioSuite(browser) {
   await page.mouse.move(cvr.x + 100, cvr.y + 300); await page.mouse.down(); await page.mouse.move(cvr.x + 400, cvr.y + 300, { steps: 6 }); await page.mouse.up();
   await sleep(300);
   check('desktop: mouse drag/click does not move or fire', await page.evaluate(x => Math.abs(Splitsky.game.player.x - x) < 1 && Splitsky.game.shots.length === 0, dx0));
-  check('desktop: no settings button while playing, keyboard hint shown', await page.evaluate(() => getComputedStyle(document.getElementById('bSet')).display === 'none' && getComputedStyle(document.getElementById('hint')).display !== 'none'));
+  await toolbarChecks(page, 'desktop', id => page.click(id), OUT + '/desktop-help.png');
   await page.evaluate(() => Splitsky.setState('title')); await sleep(100);
   await page.click('#bSet'); await sleep(100);
   await page.screenshot({ path: OUT + '/desktop-settings.png' });
   const dset = await page.evaluate(() => { const vis = s => [...document.querySelectorAll('#settings ' + s)].filter(e => e.offsetParent).length; return { sound: vis('#sMusic') + vis('#sSfx'), touch: vis('.tch') + vis('.modes') }; });
   check('desktop: settings show the sound switches only', dset.sound === 2 && dset.touch === 0, JSON.stringify(dset));
   await page.keyboard.press('Escape');
+  const bar = await page.evaluate(() => { const box = id => document.getElementById(id).getBoundingClientRect(); return { titles: ['bHelp', 'bMute', 'bSet', 'bPause'].every(id => document.getElementById(id).title), below: box('bSet').top >= box('cv').bottom, hint: !!document.getElementById('hint') }; });
+  check('desktop: toolbar sits below the game with tooltips, no key list', bar.titles && bar.below && !bar.hint, JSON.stringify(bar));
+  // keyboard use of the panels: game keys do nothing behind them, a focused button takes Enter, and a clicked one does not keep Space
+  await page.evaluate(() => { Splitsky.loadLevel(0, false); Splitsky.setState('playing'); Splitsky.game.freezeT = 1e9; Splitsky.game.player.invuln = 999; Splitsky.game.player.cd = 0; }); await sleep(80);
+  await page.click('#bHelp'); await page.keyboard.press('Enter'); await page.keyboard.press('Space'); await page.keyboard.press('p'); await sleep(80);
+  const behind = await page.evaluate(() => Splitsky.game.state + document.getElementById('help').classList.contains('open'));
+  await page.keyboard.press('Escape'); await page.click('#bPause'); await sleep(80);
+  await page.keyboard.press('Space'); await sleep(80);
+  const fired = await page.evaluate(() => Splitsky.game.state + Splitsky.game.shots.length);
+  await page.focus('#bSet'); await page.keyboard.press('Enter'); await sleep(80);
+  const byKey = await page.evaluate(() => Splitsky.game.state + document.getElementById('settings').classList.contains('open'));
+  check('desktop: keyboard and panels', behind === 'pausedtrue' && fired === 'playing1' && byKey === 'pausedtrue', [behind, fired, byKey].join());
+  await page.keyboard.press('Escape'); await page.evaluate(() => Splitsky.setState('title')); await sleep(80);
   check('desktop: Esc closes settings', await page.evaluate(() => !document.getElementById('settings').classList.contains('open') && Splitsky.game.state === 'title'));
   check('no JS errors (desktop)', errors.length === 0, errors.join(' | '));
 
+  }
+  // ---------- toolbar, help and title on four phone layouts, one page each ----------
+  if (suite === 'all' || suite === 'home') {
+    for (const [name, w, h, shot] of [['portrait 390x844', 390, 844, 'mobile-portrait'], ['landscape 844x390', 844, 390, 'mobile-landscape'], ['portrait 320x568', 320, 568], ['landscape 568x320', 568, 320]]) {
+      const p = await browser.newPage(), err = []; p.on('pageerror', e => err.push(e.message));
+      await p.setViewport({ width: w, height: h, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: w > h });
+      await p.goto(URL); await sleep(300);
+      await toolbarChecks(p, name, sel => p.tap(sel), shot && OUT + `/${shot}-help.png`);
+      if (shot) { await sleep(1000); await p.screenshot({ path: OUT + `/${shot}-title.png` }); }
+      check(name + ': no JS errors', err.length === 0, err.join(' | ')); await p.close();
+    }
   }
   // ---------- mobile ----------
   if (suite === 'all' || suite === 'mobile') {
@@ -696,12 +784,12 @@ async function audioSuite(browser) {
     const R = id => { const e = document.getElementById(id); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, vis: r.width > 0 && r.height > 0 }; };
     const visBtns = [...document.querySelectorAll('#app button')].filter(b => b.getBoundingClientRect().width > 0).map(b => b.id);
     return { touch: document.body.classList.contains('touch'), W: Splitsky.getW(), vw: innerWidth, vh: innerHeight,
-      cv: R('cv'), bPause: R('bPause'), bSet: R('bSet'), zone: R('zone'), visBtns, oldPads: !!document.getElementById('bL') || !!document.getElementById('bF') };
+      cv: R('cv'), bPause: R('bPause'), bHelp: R('bHelp'), bSet: R('bSet'), zone: R('zone'), visBtns, oldPads: !!document.getElementById('bL') || !!document.getElementById('bF') };
   });
   const inside = (r, L) => r.x >= 0 && r.y >= 0 && r.x + r.w <= L.vw + 0.5 && r.y + r.h <= L.vh + 0.5;
   const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   const checkLayout = (name, L) => {
-    check(name + ': no fixed move/fire buttons, only a small pause button outside the game', L.touch && !L.oldPads && L.bPause.vis && inside(L.bPause, L) && !overlap(L.bPause, L.cv) && L.bPause.w <= 44 && L.visBtns.filter(id => id !== 'bSet').join() === 'bPause', 'visible=' + L.visBtns.join(',') + ' pause=' + JSON.stringify(L.bPause));
+    check(name + ': no fixed move/fire buttons, only the four toolbar buttons outside the game', L.touch && !L.oldPads && inside(L.bPause, L) && !overlap(L.bPause, L.cv) && inside(L.bHelp, L) && !overlap(L.bHelp, L.cv) && L.visBtns.join() === 'bHelp,bMute,bSet,bPause', 'visible=' + L.visBtns.join(',') + ' pause=' + JSON.stringify(L.bPause));
     check(name + ': canvas fits the viewport', inside(L.cv, L), JSON.stringify(L.cv));
   };
   const cdp = await m.target().createCDPSession();
@@ -725,8 +813,7 @@ async function audioSuite(browser) {
   check('portrait has a free swipe area under the game', L.zone && L.zone.h >= 200 && L.zone.y >= L.cv.y + L.cv.h, JSON.stringify(L.zone));
   check('viewport meta blocks zoom', await G(() => /user-scalable=no/.test(document.querySelector('meta[name=viewport]').content) && getComputedStyle(document.body).touchAction === 'none'));
   check('default touch mode is drag + auto fire', await G(() => Splitsky.ctl.mode) === 'drag');
-  check('settings button shown on the title screen', L.bSet && L.bSet.vis && L.bSet.h >= 36, JSON.stringify(L.bSet));
-  await m.screenshot({ path: OUT + '/mobile-portrait-title.png' });
+  check('settings button shown on the title screen', L.bSet && L.bSet.vis && L.bSet.h >= 44, JSON.stringify(L.bSet));
   // settings panel from the title screen
   await tapEl('#bSet');
   check('settings panel opens', await G(() => document.getElementById('settings').classList.contains('open')));
@@ -748,7 +835,8 @@ async function audioSuite(browser) {
   await m.touchscreen.tap(195, L.zone.y + L.zone.h / 2);
   await sleep(250);
   check('mobile tap starts', await G(() => Splitsky.game.state) === 'ready');
-  check('first-time control hint shown', await G(() => { const t = document.getElementById('toast'); return t.classList.contains('on') && /滑動/.test(t.textContent); }));
+  const zoneOn = () => G(() => document.getElementById('zone').classList.contains('show'));
+  check('first-time control hint shown under the game, once', await zoneOn() && await G(() => /滑動/.test(document.getElementById('zone').textContent) && !document.getElementById('toast').classList.contains('on')));
   await m.screenshot({ path: OUT + '/mobile-hint.png' });
   await sleep(1700);
   check('state is playing', await G(() => Splitsky.game.state) === 'playing');
@@ -761,6 +849,7 @@ async function audioSuite(browser) {
   await sleep(500);
   let mx1 = await G(() => Splitsky.game.player.x);
   const heldShots = await shots(); // counted while the finger is still down
+  check('control hint fades after the player has moved, and stays away', !(await zoneOn()) && await G(() => localStorage.getItem('splitsky.used.drag')) === 'true');
   await touchAt('touchEnd', []); await sleep(120);
   const s1 = await shots();
   const expect = 90 * 600 / L.cv.w * 1.5;
@@ -789,7 +878,7 @@ async function audioSuite(browser) {
   // pause -> settings -> switch to mode 2 through the UI
   await tapEl('#bPause');
   check('mobile pause button', await G(() => Splitsky.game.state) === 'paused');
-  check('settings button shown while paused', await G(() => getComputedStyle(document.getElementById('bSet')).display !== 'none'));
+  check('settings button shown while paused', await G(() => getComputedStyle(document.getElementById('bSet')).visibility === 'visible'));
   await tapEl('#bSet');
   await tapEl('#settings [data-mode=dragtap]');
   check('mode choice saved', await G(() => Splitsky.ctl.mode === 'dragtap' && localStorage.getItem('splitsky.ctl') === '"dragtap"'));
@@ -892,6 +981,12 @@ async function audioSuite(browser) {
   await m.setViewport({ width: 667, height: 375, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true });
   await sleep(300);
   checkLayout('small landscape 667x375', await layout());
+  // the smallest landscape phone: settings do not fit, so a finger must be able to scroll them
+  await m.setViewport({ width: 568, height: 320, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true }); await sleep(300);
+  await tapEl('#bSet'); const pb = await G(() => { const r = document.querySelector('#settings .panel').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom - 30 }; });
+  await touchAt('touchStart', [{ ...pb, id: 1 }]); for (let i = 1; i <= 8; i++) { await touchAt('touchMove', [{ x: pb.x, y: pb.y - i * 20, id: 1 }]); await sleep(16); } await touchAt('touchEnd', []); await sleep(200);
+  const sc = await G(() => { const e = document.querySelector('#settings .panel'); return [e.scrollTop, e.scrollHeight - e.clientHeight, document.getElementById('settings').classList.contains('open')].join(); });
+  check('small landscape: settings scroll with a finger', /^([\d.]+),\1,true$/.test(sc), sc); await tapEl('#sClose');
   // portrait simulation: levels still clearable with the narrow world
   await m.setViewport({ width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: false });
   await sleep(300);

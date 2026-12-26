@@ -21,20 +21,19 @@
     grid-template-areas:"stage";grid-template-columns:auto}
   #stage{grid-area:stage;display:flex;flex-direction:column;gap:8px;align-items:stretch}
   canvas{display:block;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06);touch-action:none}
-  #tools{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px}
-  #hint{font-size:13px;color:#9aa3c7;letter-spacing:.02em}
-  #hint b{color:#e8ecff;font-weight:600;background:rgba(255,255,255,.08);padding:1px 6px;border-radius:5px;margin:0 2px}
+  #tools{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:44px}
   .grp{display:flex;gap:10px;align-items:center;margin-left:auto}
   .btn{appearance:none;border:0;border-radius:14px;background:rgba(255,255,255,.08);color:#e8ecff;padding:0;
     display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none;font:inherit;
     box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
-  .btn.small{width:38px;height:38px;border-radius:10px}
+  .btn.small{width:44px;height:44px;border-radius:12px}
+  .btn.small.gone{visibility:hidden}
+  #bMute.off{color:#ff8fa8;background:rgba(255,92,134,.16)}
+  .btn:focus{outline:none}
+  .btn:focus-visible{outline:2px solid #7cc7ff;outline-offset:2px}
   .btn svg{width:55%;height:55%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
   .btn.on{background:rgba(255,255,255,.24)}
   #cvwrap{position:relative}
-  #bSet{display:none;position:absolute;left:8px;top:8px;width:auto;height:40px;padding:0 14px;border-radius:12px;font-size:14px;font-weight:700;
-    background:rgba(13,17,34,.78);gap:6px}
-  body.showset #bSet{display:flex}
   body:not(.touch) .tch,body.touch .dsk{display:none!important}
   #settings .btn.off{opacity:.55}
   #toast{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:max-content;max-width:90%;box-sizing:border-box;padding:10px 16px;border-radius:12px;
@@ -42,20 +41,20 @@
     pointer-events:none;opacity:0;transition:opacity .25s}
   #toast.on{opacity:1}
   #zone{display:none}
-  #bFs,#bMute.tch{display:none}
-  body.touch #hint{display:none}
-  body.touch #bMute,body.touch #bFs{display:none}
   body.touch.portrait #app{grid-template-rows:auto 1fr;grid-template-areas:"stage" "zone";align-content:stretch}
   body.touch.portrait #zone{grid-area:zone;display:flex;align-items:center;justify-content:center;align-self:stretch;justify-self:stretch;
-    border-radius:18px;border:1.5px dashed rgba(255,255,255,.12);color:#6f789f;font-size:14px;text-align:center;padding:12px;line-height:1.6;min-height:60px}
+    border-radius:18px;border:1.5px dashed rgba(255,255,255,.12);color:#9aa3c7;font-size:15px;text-align:center;padding:12px;line-height:1.6;min-height:60px;
+    opacity:0;transition:opacity .8s}
+  body.touch.portrait #zone.show{opacity:1}
   body.touch.landscape #stage{flex-direction:row;align-items:flex-start}
   body.touch.landscape #tools{flex-direction:column;justify-content:flex-start;min-height:0}
   body.touch.landscape #toolBtns{margin:0;flex-direction:column}
-  #settings{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;background:rgba(5,8,20,.72)}
-  #settings.open{display:flex}
-  #settings .panel{width:calc(100% - 28px);max-width:380px;max-height:calc(100% - 20px);overflow:auto;box-sizing:border-box;padding:16px;border-radius:18px;
+  .modal{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;background:rgba(5,8,20,.72)}
+  .modal.open{display:flex}
+  .modal .panel{touch-action:pan-y;overscroll-behavior:contain;width:calc(100% - 28px);max-width:380px;max-height:calc(100% - 20px);overflow:auto;box-sizing:border-box;padding:16px;border-radius:18px;
     background:#1a2142;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 20px 50px rgba(0,0,0,.5)}
-  #settings h2{margin:0 0 10px;font-size:18px;text-align:center}
+  .modal .panel .btn{touch-action:pan-y}
+  .modal h2{margin:0 0 10px;font-size:18px;text-align:center}
   #settings .modes{display:grid;gap:8px}
   #settings .mode{display:block;text-align:left;padding:10px 12px;border-radius:12px;min-height:52px;width:100%}
   #settings .mode b{display:block;font-size:15px}
@@ -69,11 +68,24 @@
   #settings #sClose{background:#5fd4b4;color:#0d1122}
   #setMsg{margin-top:10px;font-size:13px;color:#ffc94d;min-height:0;text-align:center}
   @media (orientation:landscape) and (max-height:520px){
-    #settings .panel{max-width:660px;padding:12px}
+    .modal .panel{max-width:660px;padding:12px}
     #settings .modes{grid-template-columns:repeat(3,1fr)}
-    #settings h2{margin-bottom:6px;font-size:16px}
+    .modal h2{margin-bottom:6px;font-size:16px}
     #settings .row{margin-top:6px}
+    #help .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
   }
+  #help .panel{padding-top:0;max-width:420px}
+  #help header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;background:#1a2142;padding:10px 0 6px}
+  #help header h2{margin:0}
+  #help h3{margin:12px 0 6px;font-size:14px;color:#7cc7ff}
+  #help p{margin:0;font-size:14px;line-height:1.6}
+  #help ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  #help li{display:flex;align-items:center;gap:10px;font-size:14px;line-height:1.4}
+  #help li canvas{width:24px;height:24px;flex:none;border-radius:0;box-shadow:none}
+  #help li b{flex:none}
+  #help kbd{font:inherit;font-size:13px;font-weight:600;background:rgba(255,255,255,.1);padding:1px 7px;border-radius:5px}
+  #help .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;align-items:center}
+  @media (orientation:landscape) and (max-height:520px){#help .panel{padding-top:0;max-width:660px} #help h3{margin-top:4px}}
 </style>
 </head>
 <body>
@@ -81,23 +93,22 @@
   <div id="stage">
     <div id="cvwrap">
       <canvas id="cv" width="800" height="500" aria-label="Splitsky 遊戲畫面"></canvas>
-      <button class="btn" id="bSet" aria-label="設定"><svg viewBox="0 0 24 24" style="width:18px;height:18px"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span class="tch">操作設定</span><span class="dsk">聲音設定</span></button>
       <div id="toast" role="status" aria-live="polite"></div>
     </div>
     <div id="tools">
-      <div id="hint"><b>← →</b>/<b>A D</b> 移動　<b>空白</b>/<b>↑</b> 射擊　<b>P</b> 暫停　<b>M</b> 靜音　<b>F</b> 全螢幕　<b>Enter</b> 確認</div>
       <div class="grp" id="toolBtns">
-        <button class="btn small" id="bPause" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
-        <button class="btn small" id="bMute" aria-label="靜音"><svg viewBox="0 0 24 24" id="muteIcon"></svg></button>
-        <button class="btn small" id="bFs" aria-label="全螢幕"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <button class="btn small" id="bHelp" aria-label="說明" title="說明"><svg viewBox="0 0 24 24"><path d="M8 8.6a4 4 0 1 1 5.9 3.5c-1.3.7-1.9 1.5-1.9 2.9"/><path d="M12 19.2v.1" stroke-width="3"/></svg></button>
+        <button class="btn small" id="bMute" aria-label="關閉聲音" title="關閉聲音（M）"><svg viewBox="0 0 24 24" id="muteIcon"></svg></button>
+        <button class="btn small" id="bSet" aria-label="設定" title="設定"><svg viewBox="0 0 24 24"><path style="fill:currentColor;stroke-width:1" fill-rule="evenodd" d="M9.9 4.4L10.2 1.4L13.8 1.4L14.1 4.4L15.9 5.1L18.2 3.2L20.8 5.8L18.9 8.1L19.6 9.9L22.6 10.2L22.6 13.8L19.6 14.1L18.9 15.9L20.8 18.2L18.2 20.8L15.9 18.9L14.1 19.6L13.8 22.6L10.2 22.6L9.9 19.6L8.1 18.9L5.8 20.8L3.2 18.2L5.1 15.9L4.4 14.1L1.4 13.8L1.4 10.2L4.4 9.9L5.1 8.1L3.2 5.8L5.8 3.2L8.1 5.1zM12 8.4a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0-7.2z"/></svg></button>
+        <button class="btn small gone" id="bPause" aria-label="暫停" title="暫停（P）"><svg viewBox="0 0 24 24" id="pauseIcon"></svg></button>
       </div>
     </div>
   </div>
   <div id="zone"></div>
 </div>
-<div id="settings" role="dialog" aria-modal="true" aria-label="設定">
+<div id="settings" class="modal" role="dialog" aria-modal="true" aria-label="設定">
   <div class="panel">
-    <h2><span class="tch">手機操作方式</span><span class="dsk">聲音設定</span></h2>
+    <h2>設定</h2>
     <div class="modes tch">
       <button class="btn mode" data-mode="drag"><b>拖曳＋自動射擊</b><span>任何地方左右滑動移動，按住自動連射</span></button>
       <button class="btn mode" data-mode="dragtap"><b>拖曳＋點擊射擊</b><span>一指滑動移動，另一指點擊射擊</span></button>
@@ -108,6 +119,19 @@
     <div id="setMsg" class="tch" role="status"></div>
     <div class="row acts"><button class="btn" id="sMusic">音樂：開</button><button class="btn" id="sSfx">音效：開</button></div>
     <div class="row acts"><button class="btn" id="sFs">全螢幕</button><button class="btn" id="sClose">完成</button></div>
+  </div>
+</div>
+<div id="help" class="modal" role="dialog" aria-modal="true" aria-label="說明">
+  <div class="panel">
+    <header><h2>怎麼玩</h2><button class="btn small" id="hClose" aria-label="關閉說明" title="關閉（Esc）"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <p>打中球會一分為二，打到最小才會消失。時間內清光所有球就過關，別被球碰到。</p>
+    <div class="cols">
+      <div><h3>道具</h3><ul id="helpItems"></ul></div>
+      <div><h3>操作</h3>
+        <p class="tch" id="helpTouch"></p>
+        <div class="keys dsk"><span><kbd>←</kbd> <kbd>→</kbd></span><span>移動（或 A、D），首頁選難度</span><span><kbd>空白</kbd></span><span>射擊（或 ↑）</span><span><kbd>P</kbd></span><span>暫停（或 Esc）</span><span><kbd>M</kbd></span><span>全部靜音／恢復</span><span><kbd>F</kbd></span><span>全螢幕</span><span><kbd>Enter</kbd></span><span>開始、繼續</span></div>
+      </div>
+    </div>
   </div>
 </div>
 <script>
@@ -138,11 +162,11 @@ const BCOL = [ // per size: [base, light, dark]
   ['#ff6170', '#ffdcdc', '#bf2743'], // red
 ];
 const ITEM = {
-  rapid:  { col: '#ffc94d', name: '連射', w: 26 },
-  double: { col: '#7cc7ff', name: '雙發', w: 26 },
-  shield: { col: '#5fd4b4', name: '護盾', w: 18 },
-  freeze: { col: '#b9a8ff', name: '暫停時間', w: 16 },
-  life:   { col: '#ff5c86', name: '加命', w: 10 },
+  rapid:  { col: '#ffc94d', name: '連射', tip: '10 秒內射得更快', w: 26 },
+  double: { col: '#7cc7ff', name: '雙發', tip: '15 秒內場上可同時有兩道光束', w: 26 },
+  shield: { col: '#5fd4b4', name: '護盾', tip: '擋下一次碰撞', w: 18 },
+  freeze: { col: '#b9a8ff', name: '暫停時間', tip: '球和倒數停住 4 秒', w: 16 },
+  life:   { col: '#ff5c86', name: '加命', tip: '多一條命', w: 10 },
 };
 const THEMES = [ // background gradient [top, bottom, accent]
   ['#1b2550', '#3d3a78', '#ffb3c6'], ['#14324f', '#2f6a7f', '#bff3e6'], ['#2a1f4f', '#6b3f73', '#ffd6a8'],
@@ -459,7 +483,8 @@ const Music = {
 };
 
 // ---------- canvas & sizing ----------
-const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const cv = document.getElementById('cv');
+let ctx = cv.getContext('2d');
 const appEl = document.getElementById('app'), toolsEl = document.getElementById('tools');
 const toolBtns = document.getElementById('toolBtns');
 let scale = 1, dpr = 1;
@@ -608,6 +633,7 @@ function confirmAction() {
   else if ((st === 'gameover' || st === 'victory') && game.stateT > 1.0) { Snd.cut(); Snd.play('ui'); setState('title'); }
   else if (st === 'paused') togglePause();
 }
+const canPause = () => game.state === 'playing' || game.state === 'ready' || game.state === 'paused';
 function togglePause() {
   if (game.state === 'playing' || game.state === 'ready') { game.prevState = game.state; setState('paused'); Snd.cut(); Snd.play('pause'); }
   else if (game.state === 'paused') { game.state = game.prevState || 'playing'; Snd.play('resume'); }
@@ -617,11 +643,16 @@ function toggleMute() { // M key and speaker button: everything off, or back to 
   Snd.init();
   const quiet = Snd.silent();
   if (quiet && !Snd.on && !Music.on) { Snd.setOn(true); Music.setOn(true); } // nothing to go back to: turn both on
-  Snd.setMuted(!quiet); Snd.play('ui'); syncButtons(); syncSettings();
+  Snd.setMuted(!quiet); Snd.play('ui'); syncButtons();
 }
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'fire', ArrowUp: 'fire', KeyW: 'fire', KeyJ: 'fire', KeyZ: 'fire' };
 window.addEventListener('keydown', e => {
-  const k = KEYMAP[e.code];
+  const k = KEYMAP[e.code], panel = document.querySelector('.modal.open');
+  if (e.code === 'Escape' && panel) { closePanel(); return; }
+  if (e.code === 'KeyM' && !e.repeat) { toggleMute(); return; }
+  if (e.code === 'KeyF' && !e.repeat) { toggleFullscreen(); return; }
+  // a button reached with Tab takes Enter and Space itself; the game ignores its keys while a panel is open
+  if (panel || ((e.code === 'Enter' || e.code === 'Space') && e.target.closest && e.target.closest('button'))) return;
   if (k || e.code === 'Enter') e.preventDefault();
   if (e.repeat && (k || e.code === 'Enter')) { if (k) keys[k] = true; return; }
   if (k) keys[k] = true;
@@ -631,10 +662,7 @@ window.addEventListener('keydown', e => {
     if (n) { setDifficulty(n); Snd.init(); Snd.play('ui'); return; }
   }
   if (k === 'fire' && game.state === 'playing') fireQueued = true;
-  if (e.code === 'Escape' && settingsEl.classList.contains('open')) { closeSettings(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape') { togglePause(); return; }
-  if (e.code === 'KeyM') { toggleMute(); return; }
-  if (e.code === 'KeyF') { toggleFullscreen(); return; }
   if (e.code === 'Enter' || (k === 'fire' && game.state !== 'playing' && game.state !== 'ready')) confirmAction();
 });
 window.addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
@@ -652,10 +680,11 @@ document.addEventListener('visibilitychange', () => {
 function onTap(id, fn) {
   const el = typeof id === 'string' ? document.getElementById(id) : id;
   el.addEventListener('pointerdown', e => e.preventDefault());
-  el.addEventListener('pointerup', e => { e.preventDefault(); fn(); });
+  el.addEventListener('pointerup', e => { e.preventDefault(); el.blur(); fn(); }); // no focus left behind: Space must keep firing
+  el.addEventListener('click', e => { if (e.detail === 0) fn(); }); // keyboard and screen readers
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
-onTap('bPause', () => { if (game.state !== 'title') togglePause(); });
+onTap('bPause', togglePause);
 onTap('bMute', toggleMute);
 const docEl = document.documentElement;
 const canFs = !!(docEl.requestFullscreen || docEl.webkitRequestFullscreen);
@@ -669,18 +698,19 @@ function toggleFullscreen() {
     if (r && r.catch) r.catch(() => {});
   } catch (_) {}
 }
-onTap('bFs', () => { Snd.play('ui'); toggleFullscreen(); });
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(t => document.addEventListener(t, () => setTimeout(resize, 60)));
 // block pinch-zoom, double-tap zoom, scrolling and long-press menus
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
-document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('.modal .panel'))) e.preventDefault(); }, { passive: false }); // panels may scroll
 let lastTouchEnd = 0;
 document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouchEnd < 350) e.preventDefault(); lastTouchEnd = n; }, { passive: false });
 document.addEventListener('dblclick', e => e.preventDefault());
 document.addEventListener('contextmenu', e => e.preventDefault());
+// title screen: everything sits in a centre column, the demo balls bounce in the lanes on both sides
+const titleHalf = () => W < 700 ? 188 : 210;
 function diffPills() {
-  const w = 118, h = 36, gap = 14, x0 = W / 2 - (w * 3 + gap * 2) / 2;
-  return DIFF_KEYS.map((k, i) => ({ k, x: x0 + i * (w + gap), y: 350, w, h }));
+  const small = W < 700, w = small ? 114 : 118, h = small ? 54 : 44, gap = small ? 12 : 14, x0 = W / 2 - (w * 3 + gap * 2) / 2;
+  return DIFF_KEYS.map((k, i) => ({ k, x: x0 + i * (w + gap), y: 300 - h / 2, w, h }));
 }
 // ---------- touch control modes (keyboard is unaffected) ----------
 const MODES = {
@@ -711,11 +741,24 @@ function showToast(html, ms) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('on'), ms || 3500);
 }
 function maybeShowHint() {
-  if (!isTouch()) return;
+  if (!isTouch() || document.body.classList.contains('portrait')) return; // portrait has the text in the free area instead
   const k = 'splitsky.hint.' + ctl.mode;
   if (store.get(k, false)) return;
   store.set(k, true);
   showToast(MODES[ctl.mode].hint, 5000);
+}
+// text in the free area under the game (portrait): until the player has moved with this touch mode once
+const zoneEl = document.getElementById('zone');
+let zoneMoved = 0, zoneX = 0;
+const zoneKey = () => 'splitsky.used.' + ctl.mode;
+function syncZone() { zoneEl.classList.toggle('show', canPause() && !store.get(zoneKey(), false)); }
+function trackZone() {
+  if (game.state !== 'playing' || !game.player) return;
+  if (zoneEl.classList.contains('show')) {
+    if (movePtr !== null || ctl.mode === 'tilt') zoneMoved += Math.min(40, Math.abs(game.player.x - zoneX));
+    if (zoneMoved > 100) { zoneMoved = 0; store.set(zoneKey(), true); syncZone(); }
+  }
+  zoneX = game.player.x;
 }
 function screenAngle() {
   const so = screen.orientation;
@@ -744,7 +787,7 @@ const setMsgEl = document.getElementById('setMsg');
 function setMsg(t) { setMsgEl.textContent = t || ''; }
 function applyMode(m) {
   ctl.mode = m; store.set('splitsky.ctl', m); resetTouch();
-  document.getElementById('zone').innerHTML = ZONE_TXT[m];
+  zoneEl.innerHTML = ZONE_TXT[m]; zoneMoved = 0; syncZone();
   document.querySelectorAll('#settings .mode').forEach(b => b.classList.toggle('sel', b.dataset.mode === m));
   document.getElementById('rowDrag').classList.toggle('dis', m === 'tilt');
   document.getElementById('rowTilt').classList.toggle('dis', m !== 'tilt');
@@ -791,8 +834,23 @@ function syncSettings() {
   }
   document.getElementById('sFs').style.display = canFs ? '' : 'none';
 }
-function openSettings() { Snd.init(); Snd.play('open'); resetTouch(); setMsg(''); syncSettings(); settingsEl.classList.add('open'); }
-function closeSettings() { settingsEl.classList.remove('open'); Snd.play('close'); }
+// help and settings: opening one pauses the game, closing it leaves the pause screen up
+const helpEl = document.getElementById('help');
+const panelOpen = () => settingsEl.classList.contains('open') || helpEl.classList.contains('open');
+function openPanel(el) {
+  Snd.init(); resetTouch(); keys.left = keys.right = keys.fire = false;
+  if (game.state === 'playing' || game.state === 'ready') togglePause();
+  Snd.play('open'); setMsg(''); syncSettings();
+  document.getElementById('helpTouch').innerHTML = `<b>${MODES[ctl.mode].name}</b><br>${MODES[ctl.mode].hint}<br>（可在設定裡換操作方式）`;
+  el.classList.add('open'); el.querySelector('.panel').scrollTop = 0; appEl.inert = true;
+}
+function closePanel() { settingsEl.classList.remove('open'); helpEl.classList.remove('open'); appEl.inert = false; Snd.play('close'); }
+for (const ty in ITEM) {
+  const li = document.createElement('li'), c = document.createElement('canvas'), keep = ctx;
+  c.width = c.height = 72; ctx = c.getContext('2d'); ctx.scale(3, 3); drawItemIcon(ty, 12, 12, 20); ctx = keep;
+  li.innerHTML = `<b style="color:${ITEM[ty].col}">${ITEM[ty].name}</b><span>${ITEM[ty].tip}</span>`; li.prepend(c);
+  document.getElementById('helpItems').append(li);
+}
 document.querySelectorAll('#settings .mode').forEach(b => onTap(b, () => chooseMode(b.dataset.mode)));
 const bump = (k, d, lo, hi, key) => { ctl[k] = clamp(Math.round((ctl[k] + d) * 100) / 100, lo, hi); store.set(key, ctl[k]); Snd.play('step'); syncSettings(); };
 onTap('sDragM', () => bump('dragSens', -0.25, 0.5, 3, 'splitsky.dragSens'));
@@ -807,15 +865,15 @@ function toggleChannel(ch, other) {
 onTap('sMusic', () => toggleChannel(Music, Snd));
 onTap('sSfx', () => toggleChannel(Snd, Music));
 onTap('sFs', () => { Snd.play('ui'); toggleFullscreen(); });
-onTap('sClose', closeSettings);
-onTap('bSet', openSettings);
-settingsEl.addEventListener('pointerdown', e => { if (e.target === settingsEl) { e.preventDefault(); closeSettings(); } });
+onTap('sClose', closePanel); onTap('hClose', closePanel);
+onTap('bSet', () => openPanel(settingsEl)); onTap('bHelp', () => openPanel(helpEl));
+for (const el of [settingsEl, helpEl]) el.addEventListener('pointerdown', e => { if (e.target === el) { e.preventDefault(); closePanel(); } });
 
 function menuTap(e) {
   if (game.state === 'title') {
     const r = cv.getBoundingClientRect();
     const wx = (e.clientX - r.left) * W / r.width, wy = (e.clientY - r.top) * H / r.height;
-    const hit = diffPills().find(p => wx >= p.x - 4 && wx <= p.x + p.w + 4 && wy >= p.y - 8 && wy <= p.y + p.h + 8);
+    const hit = diffPills().find(p => wx >= p.x - 4 && wx <= p.x + p.w + 4 && wy >= p.y - 11 && wy <= p.y + p.h + 11);
     if (hit) { setDifficulty(hit.k); Snd.init(); Snd.play('ui'); return; }
   }
   confirmAction();
@@ -826,7 +884,7 @@ appEl.addEventListener('pointerdown', e => {
   e.preventDefault(); Snd.init();
   if (e.pointerType !== 'mouse') enableTouchUI();
   const st = game.state;
-  if (st !== 'playing' && st !== 'ready') { menuTap(e); return; }
+  if (st !== 'playing' && st !== 'ready') { if (!e.target.closest('#tools')) menuTap(e); return; } // a near miss on the toolbar does nothing
   if (e.pointerType === 'mouse' && !isTouch()) return; // desktop plays with the keyboard only
   try { appEl.setPointerCapture(e.pointerId); } catch (_) {}
   const P = { x: e.clientX, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: 0, role: 'fire' };
@@ -866,12 +924,16 @@ window.addEventListener('touchstart', enableTouchUI, { passive: true });
 
 function syncButtons() {
   document.getElementById('muteIcon').innerHTML = Snd.silent()
-    ? '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>'
-    : '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/>';
-  document.getElementById('bPause').classList.toggle('on', game.state === 'paused');
-  document.body.classList.toggle('showset', game.state === 'title' || game.state === 'paused');
+    ? '<path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9l6 6M22 9l-6 6"/>'
+    : '<path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/>';
+  const label = (id, name, key) => { const b = document.getElementById(id); b.setAttribute('aria-label', name); b.title = `${name}（${key}）`; return b; };
+  label('bMute', Snd.silent() ? '開啟聲音' : '關閉聲音', 'M').classList.toggle('off', Snd.silent());
+  const bp = label('bPause', game.state === 'paused' ? '繼續' : '暫停', 'P');
+  bp.classList.toggle('on', game.state === 'paused'); bp.classList.toggle('gone', !canPause()); // keeps its place, so nothing moves
+  document.getElementById('pauseIcon').innerHTML = game.state === 'paused' ? '<path fill="currentColor" d="M8 5.5v13l10.5-6.5z"/>' : '<path d="M9 6v12M15 6v12" stroke-width="3"/>';
+  syncSettings(); syncZone();
+  if (game.state === 'paused') toastEl.classList.remove('on'); // it would cover the pause text
   if (game.state !== 'playing' && game.state !== 'ready') resetTouch();
-  if (game.state !== 'title' && game.state !== 'paused' && settingsEl.classList.contains('open')) settingsEl.classList.remove('open');
   if (game.state === 'ready' && game.level === 0) maybeShowHint();
 }
 
@@ -1147,8 +1209,13 @@ function updateFx(dt) {
   }
 }
 function updateDemo(dt) {
-  if (!game.demo.length) game.demo = [makeBall(3, 160, 1, 200), makeBall(2, 560, -1, 160), makeBall(1, 680, 1, 300), makeBall(0, 300, -1, 380)];
-  for (let k = 0; k < 2; k++) for (const b of game.demo) stepBall(b, dt / 2, []);
+  if (!game.demo.length) game.demo = [makeBall(3, 60, 1, 200), makeBall(0, 90, -1, 380), makeBall(2, W - 60, -1, 160), makeBall(1, W - 40, 1, 300)];
+  const lane = W / 2 - titleHalf();
+  for (let k = 0; k < 2; k++) game.demo.forEach((b, i) => {
+    stepBall(b, dt / 2, []);
+    const r = SIZES[b.s].r, lo = i < 2 ? r : W - lane + r, hi = i < 2 ? lane - r : W - r;
+    if (b.x < lo) { b.x = lo; b.vx = Math.abs(b.vx); } else if (b.x > hi) { b.x = hi; b.vx = -Math.abs(b.vx); }
+  });
   for (const b of game.demo) b.hitT += dt;
 }
 
@@ -1310,29 +1377,23 @@ function drawTitle(t) {
   ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#20243f'; ctx.fillRect(0, FLOOR, W, H - FLOOR);
   for (const b of game.demo) drawBall(b, false);
-  ctx.fillStyle = 'rgba(8,10,24,0.35)'; ctx.fillRect(0, 0, W, H);
-  const y0 = 150 + Math.sin(t * 2) * 4;
-  txt('SPLITSKY', W / 2 + 3, y0 + 4, 76, 'rgba(0,0,0,0.35)', 'center', 900);
+  const small = W < 700, y0 = 130 + Math.sin(t * 2) * 4, size = small ? 68 : 76; // portrait phones draw this at about 60%, so the text is larger
+  txt('SPLITSKY', W / 2 + 3, y0 + 4, size, 'rgba(0,0,0,0.35)', 'center', 900);
   const lg = ctx.createLinearGradient(W / 2 - 200, 0, W / 2 + 200, 0);
   lg.addColorStop(0, '#5fd4b4'); lg.addColorStop(0.35, '#ffc94d'); lg.addColorStop(0.65, '#ff8f5e'); lg.addColorStop(1, '#ff5c86');
-  ctx.font = '900 76px system-ui,-apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = lg; ctx.fillText('SPLITSKY', W / 2, y0);
-  txt('裂 空 球', W / 2, y0 + 58, 22, '#e8ecff', 'center', 600);
-  txt('擊中球，它會一分為二 — 打到最小才會消失', W / 2, 262, 15, '#b8c0e6', 'center', 500);
-  // item legend
-  const types = Object.keys(ITEM), step = W < 700 ? 100 : 120, sx = W / 2 - (types.length - 1) * step / 2;
-  types.forEach((ty, i) => { drawItemIcon(ty, sx + i * step, 296, 22); txt(ITEM[ty].name, sx + i * step, 320, 12, '#b8c0e6', 'center', 600); });
-  // difficulty select
+  txt('SPLITSKY', W / 2, y0, size, lg, 'center', 900);
+  txt('裂 空 球', W / 2, y0 + 58, small ? 26 : 22, '#e8ecff', 'center', 600);
   for (const p of diffPills()) {
     const d = DIFFS[p.k], sel = p.k === game.diff;
-    ctx.fillStyle = sel ? d.col : 'rgba(255,255,255,0.08)'; rr(p.x, p.y, p.w, p.h, 18); ctx.fill();
+    ctx.fillStyle = sel ? d.col : 'rgba(255,255,255,0.08)'; rr(p.x, p.y, p.w, p.h, p.h / 2); ctx.fill();
     if (!sel) { ctx.strokeStyle = d.col + '88'; ctx.lineWidth = 1.5; ctx.stroke(); }
-    txt(d.name, p.x + p.w / 2, p.y + p.h / 2 + 1, 16, sel ? '#141830' : d.col, 'center', 800);
+    txt(d.name, p.x + p.w / 2, p.y + p.h / 2 + 1, small ? 23 : 18, sel ? '#141830' : d.col, 'center', 800);
   }
-  txt(D().desc, W / 2, 402, 12, '#b8c0e6', 'center', 500);
-  if (((t * 2) | 0) % 2 === 0) txt(isTouch() ? '點選難度，點畫面其他地方開始' : '← → 選難度　Enter 或 空白鍵 開始', W / 2, 428, 17, '#ffffff', 'center', 700);
-  txt(isTouch() ? `操作：${MODES[ctl.mode].name}（左上「操作設定」可切換）` : '遊戲中：← → 移動　空白 射擊　P 暫停　M 靜音　F 全螢幕', W / 2, 452, 12, '#9aa3c7', 'center', 500);
-  txt(`最高分（${D().name}） ${game.best}`, W / 2, 480, 13, '#ffc94d', 'center', 700);
+  txt(D().desc, W / 2, 349, small ? 19 : 16, '#b8c0e6', 'center', 500);
+  ctx.globalAlpha = 0.7 + 0.3 * Math.sin(t * 4);
+  txt(isTouch() ? '點畫面開始' : '按 Enter 開始', W / 2, 395, small ? 27 : 22, '#ffffff', 'center', 700);
+  ctx.globalAlpha = 1;
+  txt(`最高分 ${game.best}`, W / 2, 438, small ? 21 : 18, '#ffc94d', 'center', 700);
 }
 let shownT = 0;
 function draw(t) {
@@ -1388,10 +1449,9 @@ function drawOverlay(t) {
     txt(D().name + '難度', W / 2, H / 2 + 50, 14, D().col, 'center', 700);
     ctx.globalAlpha = 1;
   } else if (st === 'paused') {
-    panel(170);
-    txt('暫停', W / 2, H / 2 - 40, 40, '#ffffff', 'center', 900);
-    txt(isTouch() ? '點畫面或暫停鍵繼續' : '按 P / Esc / Enter 繼續', W / 2, H / 2 + 10, 16, '#b8c0e6', 'center', 500);
-    txt(isTouch() ? `操作：${MODES[ctl.mode].name}　左上「操作設定」可切換` : (Snd.silent() ? '聲音：關（M 切換）' : '聲音：開（M 切換）'), W / 2, H / 2 + 44, 13, '#9aa3c7', 'center', 500);
+    panel(140);
+    txt('暫停', W / 2, H / 2 - 24, 40, '#ffffff', 'center', 900);
+    txt(isTouch() ? '點畫面繼續' : '按 P 或 Enter 繼續', W / 2, H / 2 + 32, W < 700 ? 20 : 16, '#b8c0e6', 'center', 500);
   } else if (st === 'clear') {
     panel(200);
     txt('過關！', W / 2, H / 2 - 55, 42, '#5fd4b4', 'center', 900);
@@ -1419,7 +1479,8 @@ function frame(now) {
   let dt = (now - last) / 1000; last = now;
   if (dt > 1 / 30) dt = 1 / 30;
   if (dt < 0) dt = 0;
-  update(dt);
+  if (game.state === 'title' || !panelOpen()) update(dt); // nothing moves on behind an open panel
+  trackZone();
   Music.tick();
   draw(now / 1000);
   if (game.state !== shownT) { shownT = game.state; syncButtons(); }
@@ -1429,7 +1490,7 @@ applyMode(ctl.mode); resize(); syncButtons();
 requestAnimationFrame(frame);
 
 // test / debug hook (read-only use recommended)
-window.Splitsky = { Snd, SFX, Music, TRACKS, FORM, LOOP, SECTION, drawBall, getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, screenTilt, tiltAxis };
+window.Splitsky = { diffPills, Snd, SFX, Music, TRACKS, FORM, LOOP, SECTION, drawBall, getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, screenTilt, tiltAxis };
 })();
 </script>
 </body>
