@@ -1,5 +1,5 @@
 // Headless smoke test for Splitsky. Run: npm test   (env CHROME_PATH overrides the browser binary)
-// SUITE=desktop or SUITE=mobile runs one independent half, so both can run at the same time.
+// SUITE=desktop, SUITE=mobile or SUITE=audio runs one independent part, so they can run at the same time.
 const puppeteer = require('puppeteer-core');
 const path = require('path');
 const fs = require('fs');
@@ -60,10 +60,181 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, info]); console.log(ok ? 'PASS' : 'FAIL', name, info); }
 
+// Sound: renders every effect offline, then drives the real game loop and counts which sounds each event plays.
+async function audioSuite(browser) {
+  const page = await browser.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewport({ width: 1000, height: 640 });
+  await page.goto(URL);
+  const A = (fn, ...a) => page.evaluate(fn, ...a);
+
+  // ---- 1. offline rendering through the real compressor and limiter
+  const lv = await A(async () => {
+    const { Snd, SFX } = Splitsky, SR = 44000, AT = 0.5; // sounds start at AT, once the compressor has settled
+    const render = async (list, secs = 2) => {
+      const ac = new OfflineAudioContext(1, SR * (secs + AT), SR), g = Snd.graph(ac, false);
+      ac.suspend(AT).then(() => { for (const [n, a] of list) Snd.emit(g, n, a); ac.resume(); });
+      return (await ac.startRendering()).getChannelData(0).slice(SR * AT);
+    };
+    const stat = d => {
+      let peak = 0, loud = 0, end = 0; const w = SR / 20;
+      for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; if (a > 0.002) end = i; }
+      for (let i = 0; i + w <= d.length; i += w / 2) { let e = 0; for (let j = 0; j < w; j++) e += d[i + j] ** 2; loud = Math.max(loud, Math.sqrt(e / w)); }
+      return { peak: +peak.toFixed(3), loud: +loud.toFixed(4), end: +(end / SR).toFixed(2) };
+    };
+    const args = { bounce: [0, 1, 2, 3], pop: [0, 1, 2, 3], block: ['plat', 'ceil'], count: [10, 5, 1], tally: [0, 1], freezeTick: [true, false] };
+    const each = {};
+    for (const n in SFX) for (const a of args[n] || [undefined]) each[a === undefined ? n : n + ':' + a] = stat(await render([[n, a]]));
+    const worst = stat(await render(Object.keys(SFX).map(n => [n, (args[n] || [])[0]])));
+    // pitch of a bounce: zero crossings
+    const pitch = [];
+    for (const s of [0, 1, 2, 3]) { const d = await render([['bounce', s]]); let z = 0; const n = Math.round(SR * 0.05); for (let i = 1; i < n; i++) if (d[i - 1] < 0 !== d[i] < 0) z++; pitch.push(Math.round(z / 2 / 0.05)); }
+    // pickup fingerprints: 24 frequency bands x 10 slices of 60 ms, compared pairwise by cosine similarity
+    const kinds = ['rapid', 'double', 'shield', 'freeze', 'life'], fp = {};
+    for (const k of kinds) {
+      const d = await render([[k]]), v = [], n = SR * 0.06;
+      for (let t = 0; t < 10; t++) for (let b = 0; b < 24; b++) {
+        const w = 2 * Math.PI * 200 * Math.pow(2, b / 6) / SR; let re = 0, im = 0;
+        for (let i = 0; i < n; i++) { const x = d[t * n + i]; re += x * Math.cos(w * i); im += x * Math.sin(w * i); }
+        v.push(Math.hypot(re, im));
+      }
+      fp[k] = v;
+    }
+    let same = 0, pair = '';
+    const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+    for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) { const a = fp[kinds[i]], b = fp[kinds[j]], c = dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b)); if (c > same) { same = c; pair = kinds[i] + '/' + kinds[j]; } }
+    return { each, worst, pitch, same: +same.toFixed(2), pair, count: Object.keys(SFX).length };
+  });
+  const E = lv.each, names = Object.keys(E);
+  console.log('levels ' + JSON.stringify(E));
+  const quiet = names.filter(n => E[n].peak < 0.01 || E[n].loud < 0.003), clipped = names.filter(n => E[n].peak >= 0.96);
+  check(`all ${lv.count} sounds render audibly`, quiet.length === 0, quiet.join(' '));
+  check('no sound clips', clipped.length === 0, 'loudest peak ' + Math.max(...names.map(n => E[n].peak)));
+  check('every sound ends by itself within 1.6 s', names.every(n => E[n].end < 1.6));
+  check('all sounds at once stay below clipping', lv.worst.peak < 0.96 && lv.worst.peak > 0.2, JSON.stringify(lv.worst));
+  const minor = Math.max(...names.filter(n => /^(bounce|shoot|bolt|block|freezeTick)/.test(n)).map(n => E[n].loud));
+  const major = ['hit', 'shieldHit', 'warn', 'count:10', 'count:1', 'timeup', 'life'].map(n => [n, E[n].loud]);
+  check('important sounds are at least 1.5x louder than bounces and shots', major.every(q => q[1] >= minor * 1.5), `minor max ${minor}, ${JSON.stringify(major)}`);
+  check('bigger balls bounce lower', lv.pitch[0] > lv.pitch[1] && lv.pitch[1] > lv.pitch[2] && lv.pitch[2] > lv.pitch[3], lv.pitch.join(' > ') + ' Hz');
+  check('five pickups are distinguishable', lv.same < 0.8, `closest ${lv.pair} ${lv.same}`);
+  check('extra life is the most prominent pickup', ['rapid', 'double', 'shield', 'freeze'].every(k => E.life.loud > E[k].loud && E.life.end >= E[k].end), ['life', 'rapid', 'double', 'shield', 'freeze'].map(k => k + ' ' + E[k].loud).join(' '));
+
+  // ---- 2. events -> sounds, on simulated time so that throttling is deterministic
+  await A(() => {
+    localStorage.clear();
+    const { Snd, game: g, update } = Splitsky, T = window.T = { log: [], t: 1000, real: Snd.clock };
+    Snd.onPlay = (n, a, ok) => T.log.push({ n, a, ok, t: Snd.clock() });
+    T.sim = on => { Snd.clock = on ? () => T.t : T.real; Snd.lastAt = {}; Snd.live = []; };
+    T.run = (secs, each) => { for (let i = 0; i < secs * 60; i++) { T.t += 1 / 60; if (each) each(g); update(1 / 60); } };
+    T.lv = (i = 0) => { Splitsky.loadLevel(i, false); Splitsky.setState('playing'); g.player.invuln = 999; g.wavesLeft = 0; g.plats = []; g.items = []; g.shots = []; g.player.weapon = 'normal'; g.player.weaponT = 0; g.freezeT = 0; g.balls = [Splitsky.makeBall(0, 60, 1, 200)]; T.log.length = 0; Snd.lastAt = {}; Snd.live = []; };
+    T.n = (n, all) => T.log.filter(e => e.n === n && (all || e.ok)).length;
+    T.ev = fn => { T.sim(true); try { return fn(g, Snd); } finally { T.sim(false); } };
+  });
+  await page.keyboard.press('Enter');
+  await sleep(300);
+  check('audio context runs after the first key', await A(() => Splitsky.Snd.ac && Splitsky.Snd.ac.state === 'running'));
+  check('starting a game plays start and get-ready', await A(() => T.n('start') === 1 && T.n('ready') === 1));
+  check('ready -> playing plays go once', await A(() => T.ev(g => { Splitsky.loadLevel(0, false); T.log.length = 0; Splitsky.Snd.lastAt = {}; T.run(2); return T.n('go'); })) === 1);
+
+  const once = async (name, fn, want) => { const r = await A(new Function('return T.ev((g) => {' + fn + '})')); check(name, want ? want(r) : r === 1, JSON.stringify(r)); };
+  await once('ball hitting the floor bounces with its size', `T.lv(); g.balls = [Splitsky.makeBall(3, 400, 1, 380)]; T.run(0.9); return T.log.filter(e => e.n === 'bounce').map(e => e.a)`, r => r.length >= 1 && r.every(a => a === 3));
+  await once('ball hitting a side wall bounces', `T.lv(); const b = Splitsky.makeBall(1, Splitsky.getW() - 60, 1, 150); b.vy = -100; g.balls = [b]; T.run(0.45); return T.n('bounce')`, r => r >= 1);
+  await once('ball hitting a platform bounces', `T.lv(); g.plats = [{ x: 300, y: 250, w: 200, h: 16 }]; const b = Splitsky.makeBall(1, 340, 1, 200); b.vy = 0; g.balls = [b]; T.run(0.6); return T.n('bounce')`, r => r >= 1);
+  await once('beam hits the ceiling', `T.lv(); g.shots = [{ kind: 'wire', x: 700, top: 100, base: 470, t: 0 }]; T.run(0.3); return T.log.filter(e => e.n === 'block').map(e => e.a)`, r => r.join() === 'ceil');
+  await once('beam hits a platform', `T.lv(); g.plats = [{ x: 600, y: 250, w: 150, h: 16 }]; g.shots = [{ kind: 'wire', x: 700, top: 400, base: 470, t: 0 }]; T.run(0.4); return T.log.filter(e => e.n === 'block').map(e => e.a)`, r => r.join() === 'plat');
+  await once('popping a ball plays pop, not a beam or bounce sound', `T.lv(); g.balls = [Splitsky.makeBall(2, 500, 1, 200)]; g.shots = [{ kind: 'wire', x: 500, top: 180, base: 470, t: 0 }]; T.run(0.02); return [T.n('pop'), T.n('block'), T.n('bounce', true)]`, r => r.join() === '1,0,0');
+  await once('side wave: one warning, then one drop at least 1.4 s later', `Splitsky.loadLevel(Splitsky.LEVELS.findIndex(l => l.waves), false); Splitsky.setState('playing'); T.log.length = 0; g.waveT = 3; g.wavesLeft = 1; T.run(4, g => { g.player.invuln = 999; }); const w = T.log.filter(e => e.n === 'warn'), d = T.log.filter(e => e.n === 'drop'); return [w.length, d.length, +(d[0].t - w[0].t).toFixed(2)]`, r => r[0] === 1 && r[1] === 1 && r[2] >= 1.4);
+  await once('cleared board: the wave still warns before it drops', `Splitsky.loadLevel(Splitsky.LEVELS.findIndex(l => l.waves), false); Splitsky.setState('playing'); g.player.invuln = 999; g.balls = []; g.waveT = 9; g.wavesLeft = 1; T.log.length = 0; Splitsky.Snd.lastAt = {}; T.run(1); return T.log.filter(e => /warn|drop/.test(e.n)).map(e => e.n)`, r => r.join() === 'warn,drop');
+  await once('item appears', `T.lv(); Splitsky.spawnItem(700, 200, 'shield'); return T.n('itemDrop')`);
+  await once('item vanishes', `T.lv(); g.player.x = 60; Splitsky.spawnItem(700, 200, 'shield'); g.items[0].life = 0.1; T.run(0.3); return T.n('itemGone')`);
+  for (const k of ['rapid', 'double', 'shield', 'freeze', 'life'])
+    await once(`pickup ${k} plays only its own sound`, `T.lv(); Splitsky.spawnItem(g.player.x, 440, '${k}'); T.run(0.05); return T.log.filter(e => ['rapid','double','shield','freeze','life'].includes(e.n) && e.ok).map(e => e.n)`, r => r.join() === k);
+  for (const k of ['rapid', 'double'])
+    await once(`${k} warns 2 s before it ends, then ends`, `T.lv(); g.player.weapon = '${k}'; g.player.weaponT = 3; T.run(3.2); return T.log.filter(e => /^weapon/.test(e.n)).map(e => [e.n, e.t])`, r => r.length === 2 && r[0][0] === 'weaponSoon' && r[1][0] === 'weaponEnd' && Math.abs(r[1][1] - r[0][1] - 2) < 0.1);
+  await once('time stop ticks, warns and ends', `T.lv(); g.freezeT = 4; T.run(4.2); return ['freezeTick', 'freezeSoon', 'freezeEnd'].map(n => T.n(n))`, r => r[0] >= 5 && r[0] <= 7 && r[1] === 1 && r[2] === 1);
+  await once('getting hurt', `T.lv(); g.player.invuln = 0; g.player.shield = false; g.lives = 3; g.balls = [Splitsky.makeBall(1, g.player.x, 1, 440)]; T.run(0.02); return T.n('hit')`);
+  await once('shield absorbs a hit', `T.lv(); g.player.invuln = 0; g.player.shield = true; g.balls = [Splitsky.makeBall(1, g.player.x, 1, 440)]; T.run(0.02); return [T.n('shieldHit'), T.n('hit')]`, r => r.join() === '1,0');
+  await once('last 10 seconds get faster and time-up has its own sound', `T.lv(); g.lives = 3; g.time = 10.5; T.run(10.7); const c = T.log.filter(e => e.n === 'count' && e.ok), per = {}; c.forEach(e => per[e.a] = (per[e.a] || 0) + 1); return { per, timeup: T.n('timeup'), hit: T.n('hit') }`, r => r.per[10] === 1 && r.per[6] === 1 && r.per[5] === 2 && r.per[4] === 2 && r.per[3] >= 3 && r.per[1] >= 3 && r.timeup === 1 && r.hit === 0);
+  await once('clear, bonus tally and a beaten record', `T.lv(); g.best = 50; g.newBest = false; g.score = 10; g.time = 40; g.balls = []; T.run(3); return ['clear', 'tally', 'tallyEnd', 'best'].map(n => T.n(n))`, r => r[0] === 1 && r[1] >= 5 && r[2] === 1 && r[3] === 1);
+  await once('no record sound without a new record', `T.lv(); g.best = 999999; g.newBest = false; g.score = 10; g.time = 20; g.balls = []; T.run(3); return T.n('best')`, r => r === 0);
+  await once('title demo is silent', `Splitsky.setState('title'); T.log.length = 0; T.run(5); return T.log.length`, r => r === 0);
+  // 30 balls for 10 s
+  const th = await A(() => T.ev(g => {
+    T.lv(); g.time = 60; g.balls = []; for (let i = 0; i < 30; i++) g.balls.push(Splitsky.makeBall(i % 4, 60 + i * 22, i % 2 ? 1 : -1, 120 + i * 7));
+    let most = 0; T.run(10, g => { g.player.invuln = 9; most = Math.max(most, Splitsky.Snd.live.length); });
+    const b = T.log.filter(e => e.n === 'bounce'), ok = b.filter(e => e.ok); let gap = 9;
+    for (let i = 1; i < ok.length; i++) gap = Math.min(gap, ok[i].t - ok[i - 1].t);
+    return { asked: b.length, played: ok.length, gap: +gap.toFixed(3), most };
+  }));
+  check('30 balls: bounce sounds are throttled', th.asked > th.played * 1.5 && th.played <= 112 && th.played > 20 && th.gap >= 0.089 && th.most <= 8, JSON.stringify(th));
+
+  // ---- 3. the live output: pause, mute, suspend, background
+  await A(() => { // peak of what reaches the speakers over the next ms
+    T.peak = ms => new Promise(res => {
+      const S = Splitsky.Snd, an = S.ac.createAnalyser(); an.fftSize = 4096; S.g.out.connect(an);
+      const d = new Float32Array(4096), t0 = performance.now(); let p = 0;
+      const id = setInterval(() => { an.getFloatTimeDomainData(d); for (const x of d) p = Math.max(p, Math.abs(x)); if (performance.now() - t0 > ms) { clearInterval(id); try { S.g.out.disconnect(an); } catch (_) {} res(+p.toFixed(4)); } }, 20);
+    });
+    T.lv(); Splitsky.game.time = 60;
+  });
+  await page.waitForFunction(() => Splitsky.Snd.ac.currentTime > 0.3, { timeout: 15000 });
+  const audible = () => A(() => { const p = T.peak(250); Splitsky.Snd.lastAt = {}; Splitsky.Snd.play('life'); return p; });
+  const loud0 = await audible();
+  check('live output is audible', loud0 > 0.02, 'peak ' + loud0);
+  await A(() => { T.lv(); Splitsky.game.freezeT = 4; Splitsky.Snd.play('life'); Splitsky.Snd.play('warn'); });
+  await page.keyboard.press('p');
+  const paused = await A(async () => { const st = Splitsky.game.state; await new Promise(r => setTimeout(r, 350)); T.log.length = 0; const p = await T.peak(500); return { st, p, n: T.log.length }; });
+  check('pause silences everything', paused.st === 'paused' && paused.p === 0 && paused.n === 0, JSON.stringify(paused));
+  await page.keyboard.press('p');
+  await sleep(700);
+  check('resume plays and the game sounds continue', await A(() => T.n('resume') === 1 && T.n('freezeTick') >= 1));
+
+  await page.keyboard.press('m');
+  const muted = await A(async () => {
+    T.log.length = 0; const S = Splitsky.Snd, p = T.peak(600);
+    for (const n in Splitsky.SFX) S.play(n, n === 'block' ? 'plat' : 1);
+    return { p: await p, asked: T.log.length, played: T.log.filter(e => e.ok).length, saved: localStorage.getItem('splitsky.muted') };
+  });
+  check('muted: nothing plays, output is zero', muted.p === 0 && muted.played === 0 && muted.asked >= lv.count && muted.saved === 'true', JSON.stringify(muted));
+  await page.keyboard.press('m');
+  await sleep(100);
+  const un = await audible();
+  check('unmute restores sound', un > 0.02, 'peak ' + un);
+
+  await A(() => Splitsky.Snd.ac.suspend());
+  const heldBack = await A(async () => { await new Promise(r => setTimeout(r, 600)); return Splitsky.Snd.play('life') === false; });
+  await page.keyboard.press('ArrowLeft'); await sleep(300);
+  const back1 = await audible();
+  check('suspended context wakes on the next key', heldBack && back1 > 0.02, `held back ${heldBack}, peak ${back1}`);
+  const hide = h => A(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+  await A(() => { T.lv(); });
+  await hide(true); await sleep(200);
+  const bg = await A(() => [Splitsky.game.state, Splitsky.Snd.ac.state, Splitsky.Snd.play('life')].join());
+  await hide(false); await sleep(300);
+  const back2 = await audible();
+  check('background: paused and silent, sound returns afterwards', bg === 'paused,suspended,false' && back2 > 0.02, `${bg}, peak ${back2}`);
+  // iOS: state 'interrupted', resume() refused -> the next gesture must build a working context
+  await A(() => { const ac = Splitsky.Snd.ac; T.old = ac; Object.defineProperty(ac, 'state', { get: () => 'interrupted' }); ac.resume = () => Promise.reject(new Error('InvalidStateError')); });
+  await page.keyboard.press('ArrowLeft'); await sleep(1000);
+  await page.keyboard.press('ArrowLeft'); await sleep(300);
+  const back3 = await audible();
+  check('interrupted context that cannot resume is replaced', back3 > 0.02 && await A(() => Splitsky.Snd.ac !== T.old), 'peak ' + back3);
+
+  // ---- 4. interface sounds
+  const heard = async (name, act, want) => { await A(() => { T.log.length = 0; Splitsky.Snd.lastAt = {}; }); await act(); const r = await A(() => T.log.filter(e => e.ok).map(e => e.n)); check(name, r.includes(want), r.join()); };
+  const click = id => () => A(id => document.getElementById(id).dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true })), id);
+  await A(() => Splitsky.setState('title'));
+  await heard('opening settings has a sound', click('bSet'), 'open');
+  await heard('changing a setting has a sound', click('sDragP'), 'step');
+  await heard('closing settings has a sound', click('sClose'), 'close');
+  await heard('changing difficulty has a sound', () => page.keyboard.press('ArrowRight'), 'ui');
+  check('no JS errors (audio)', errors.length === 0, errors.join(' | '));
+}
+
 (async () => {
   const browser = await puppeteer.launch({ executablePath: findChrome(), headless: 'new', args: ['--autoplay-policy=no-user-gesture-required', '--no-sandbox'] });
   const suite = process.env.SUITE || 'all';
-  if (suite !== 'mobile') {
+  if (suite === 'all' || suite === 'desktop') {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -313,7 +484,7 @@ function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, 
 
   }
   // ---------- mobile ----------
-  if (suite !== 'desktop') {
+  if (suite === 'all' || suite === 'mobile') {
   const m = await browser.newPage();
   const merr = [];
   m.on('pageerror', e => merr.push(e.message));
@@ -550,6 +721,7 @@ function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, 
   check('no JS errors (mobile)', merr.length === 0, merr.join(' | '));
 
   }
+  if (suite === 'all' || suite === 'audio') await audioSuite(browser);
   await browser.close();
   const fails = results.filter(r => r[0] === 'FAIL');
   console.log(`\n${results.length - fails.length}/${results.length} passed`);
