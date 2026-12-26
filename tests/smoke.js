@@ -25,7 +25,9 @@ function runBotSim(diff) {
       Splitsky.loadLevel(lv, false);
       Splitsky.setState('playing');
       const limit = G.timeMax;
-      let t = 0, bad = 0;
+      let t = 0, bad = 0, pops = 0;
+      const total = G.balls.reduce((a, b) => a + 2 ** (b.s + 1) - 1, 0); // a ball of size s fully split
+      Splitsky.Snd.onPlay = n => { if (n === 'pop') pops++; };
       const dt = 1 / 60;
       while (G.state === 'playing' && t < 600) {
         G.player.invuln = 999; G.items = [];
@@ -41,6 +43,7 @@ function runBotSim(diff) {
         if (ev) { G.shots.push({ kind: 'wire', x: G.player.x, top: 470 - 38, base: 470, t: 0 }); }
         Splitsky.update(dt);
         t += dt;
+        if (!G.balls.length && G.state !== 'clear') bad++; // must clear at once
         for (const b of G.balls) {
           const r = SZ[b.s].r;
           if (!isFinite(b.x) || !isFinite(b.y) || b.x < r - 1 || b.x > Splitsky.getW() - r + 1 || b.y > 470 - r + 1 || b.y < 40 + r - 1) bad++;
@@ -50,15 +53,21 @@ function runBotSim(diff) {
         }
       }
       if (G.state === 'timeup' && !bad && tries < 3) { tries++; lv--; continue; }
-      res.push({ lv: lv + 1, tries, state: G.state, simSeconds: Math.round(t), limit, left: Math.round(G.time), bad });
+      res.push({ lv: lv + 1, tries, state: G.state, simSeconds: Math.round(t), limit, left: Math.round(G.time), bad, pops, total });
       tries = 1;
     }
+    Splitsky.Snd.onPlay = null;
     Splitsky.setDifficulty('normal');
     return res;
   }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, info]); console.log(ok ? 'PASS' : 'FAIL', name, info); }
+// every cleared level must have popped exactly the opening balls and their splits, nothing more
+function checkPops(name, res) {
+  const done = res.filter(r => r.state === 'clear');
+  check(`balls popped match the opening layout (${name}, ${done.length} cleared levels)`, done.length > 0 && done.every(r => r.pops === r.total), done.map(r => `L${r.lv}:${r.pops}/${r.total}`).join(' '));
+}
 
 // Sound: renders every effect offline, then drives the real game loop and counts which sounds each event plays.
 async function audioSuite(browser) {
@@ -113,7 +122,7 @@ async function audioSuite(browser) {
   check('every sound ends by itself within 1.6 s', names.every(n => E[n].end < 1.6));
   check('all sounds at once stay below clipping', lv.worst.peak < 0.96 && lv.worst.peak > 0.2, JSON.stringify(lv.worst));
   const minor = Math.max(...names.filter(n => /^(bounce|shoot|bolt|block|freezeTick)/.test(n)).map(n => E[n].loud));
-  const major = ['hit', 'shieldHit', 'warn', 'count:10', 'count:1', 'timeup', 'life'].map(n => [n, E[n].loud]);
+  const major = ['hit', 'shieldHit', 'count:10', 'count:1', 'timeup', 'life'].map(n => [n, E[n].loud]);
   check('important sounds are at least 1.5x louder than bounces and shots', major.every(q => q[1] >= minor * 1.5), `minor max ${minor}, ${JSON.stringify(major)}`);
   check('bigger balls bounce lower', lv.pitch[0] > lv.pitch[1] && lv.pitch[1] > lv.pitch[2] && lv.pitch[2] > lv.pitch[3], lv.pitch.join(' > ') + ' Hz');
   check('five pickups are distinguishable', lv.same < 0.8, `closest ${lv.pair} ${lv.same}`);
@@ -126,7 +135,7 @@ async function audioSuite(browser) {
     Snd.onPlay = (n, a, ok) => T.log.push({ n, a, ok, t: Snd.clock() });
     T.sim = on => { Snd.clock = on ? () => T.t : T.real; Snd.lastAt = {}; Snd.live = []; };
     T.run = (secs, each) => { for (let i = 0; i < secs * 60; i++) { T.t += 1 / 60; if (each) each(g); update(1 / 60); } };
-    T.lv = (i = 0) => { Splitsky.loadLevel(i, false); Splitsky.setState('playing'); g.player.invuln = 999; g.wavesLeft = 0; g.plats = []; g.items = []; g.shots = []; g.player.weapon = 'normal'; g.player.weaponT = 0; g.freezeT = 0; g.balls = [Splitsky.makeBall(0, 60, 1, 200)]; T.log.length = 0; Snd.lastAt = {}; Snd.live = []; };
+    T.lv = (i = 0) => { Splitsky.loadLevel(i, false); Splitsky.setState('playing'); g.player.invuln = 999; g.plats = []; g.items = []; g.shots = []; g.player.weapon = 'normal'; g.player.weaponT = 0; g.freezeT = 0; g.balls = [Splitsky.makeBall(0, 60, 1, 200)]; T.log.length = 0; Snd.lastAt = {}; Snd.live = []; };
     T.n = (n, all) => T.log.filter(e => e.n === n && (all || e.ok)).length;
     T.ev = fn => { T.sim(true); try { return fn(g, Snd); } finally { T.sim(false); } };
   });
@@ -143,8 +152,6 @@ async function audioSuite(browser) {
   await once('beam hits the ceiling', `T.lv(); g.shots = [{ kind: 'wire', x: 700, top: 100, base: 470, t: 0 }]; T.run(0.3); return T.log.filter(e => e.n === 'block').map(e => e.a)`, r => r.join() === 'ceil');
   await once('beam hits a platform', `T.lv(); g.plats = [{ x: 600, y: 250, w: 150, h: 16 }]; g.shots = [{ kind: 'wire', x: 700, top: 400, base: 470, t: 0 }]; T.run(0.4); return T.log.filter(e => e.n === 'block').map(e => e.a)`, r => r.join() === 'plat');
   await once('popping a ball plays pop, not a beam or bounce sound', `T.lv(); g.balls = [Splitsky.makeBall(2, 500, 1, 200)]; g.shots = [{ kind: 'wire', x: 500, top: 180, base: 470, t: 0 }]; T.run(0.02); return [T.n('pop'), T.n('block'), T.n('bounce', true)]`, r => r.join() === '1,0,0');
-  await once('side wave: one warning, then one drop at least 1.4 s later', `Splitsky.loadLevel(Splitsky.LEVELS.findIndex(l => l.waves), false); Splitsky.setState('playing'); T.log.length = 0; g.waveT = 3; g.wavesLeft = 1; T.run(4, g => { g.player.invuln = 999; }); const w = T.log.filter(e => e.n === 'warn'), d = T.log.filter(e => e.n === 'drop'); return [w.length, d.length, +(d[0].t - w[0].t).toFixed(2)]`, r => r[0] === 1 && r[1] === 1 && r[2] >= 1.4);
-  await once('cleared board: the wave still warns before it drops', `Splitsky.loadLevel(Splitsky.LEVELS.findIndex(l => l.waves), false); Splitsky.setState('playing'); g.player.invuln = 999; g.balls = []; g.waveT = 9; g.wavesLeft = 1; T.log.length = 0; Splitsky.Snd.lastAt = {}; T.run(1); return T.log.filter(e => /warn|drop/.test(e.n)).map(e => e.n)`, r => r.join() === 'warn,drop');
   await once('item appears', `T.lv(); Splitsky.spawnItem(700, 200, 'shield'); return T.n('itemDrop')`);
   await once('item vanishes', `T.lv(); g.player.x = 60; Splitsky.spawnItem(700, 200, 'shield'); g.items[0].life = 0.1; T.run(0.3); return T.n('itemGone')`);
   for (const k of ['rapid', 'double', 'shield', 'freeze', 'life'])
@@ -181,7 +188,7 @@ async function audioSuite(browser) {
   const audible = () => A(() => { const p = T.peak(250); Splitsky.Snd.lastAt = {}; Splitsky.Snd.play('life'); return p; });
   const loud0 = await audible();
   check('live output is audible', loud0 > 0.02, 'peak ' + loud0);
-  await A(() => { T.lv(); Splitsky.game.freezeT = 4; Splitsky.Snd.play('life'); Splitsky.Snd.play('warn'); });
+  await A(() => { T.lv(); Splitsky.game.freezeT = 4; Splitsky.Snd.play('life'); Splitsky.Snd.play('timeup'); });
   await page.keyboard.press('p');
   const paused = await A(async () => { const st = Splitsky.game.state; await new Promise(r => setTimeout(r, 350)); T.log.length = 0; const p = await T.peak(500); return { st, p, n: T.log.length }; });
   check('pause silences everything', paused.st === 'paused' && paused.p === 0 && paused.n === 0, JSON.stringify(paused));
@@ -385,10 +392,12 @@ async function audioSuite(browser) {
   const sim = await g(runBotSim, 'normal');
   console.log('INFO bot on normal:', sim.map(r => `L${r.lv}:${r.simSeconds}/${r.limit}s`).join(' '));
   for (const r of sim) check(`bot clears level ${r.lv} (normal, real timer)`, r.state === 'clear' && r.bad === 0, JSON.stringify(r));
+  checkPops('normal', sim);
   for (const dk of ['hard', 'hell']) {
     const sr = await g(runBotSim, dk);
     console.log(`INFO bot on ${dk}:`, sr.map(r => `L${r.lv}:${r.state === 'clear' ? 'clear ' + r.simSeconds + '/' + r.limit + 's' : r.state}`).join(' '));
     check(`bot physics sane on ${dk}`, sr.every(r => r.bad === 0));
+    checkPops(dk, sr);
   }
 
   // difficulty presets
@@ -423,21 +432,28 @@ async function audioSuite(browser) {
   check('title -> right selects hell', await g(() => Splitsky.game.diff) === 'hell');
   const perDiff = await g(() => { const G = Splitsky.game; G.score = 777; G.best = 0; localStorage.removeItem('splitsky.best.hell'); localStorage.setItem('splitsky.best.normal', '5'); G.newBest = false;
     // saveBest via victory path
-    Splitsky.loadLevel(0, false); G.score = 777; Splitsky.setState('playing'); G.balls = []; G.wavesLeft = 0; for (let i = 0; i < 240; i++) Splitsky.update(1 / 60);
+    Splitsky.loadLevel(0, false); G.score = 777; Splitsky.setState('playing'); G.balls = []; for (let i = 0; i < 240; i++) Splitsky.update(1 / 60);
     return { hell: +localStorage.getItem('splitsky.best.hell'), normal: +localStorage.getItem('splitsky.best.normal') }; });
   check('best score saved per difficulty', perDiff.hell >= 777 && perDiff.normal === 5, JSON.stringify(perDiff));
   await g(() => { localStorage.removeItem('splitsky.best.normal'); Splitsky.setDifficulty('normal'); Splitsky.setState('title'); });
   await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await sleep(50);
   await g(() => Splitsky.setDifficulty('normal'));
-  // waves: late levels drop new balls from both sides
-  const wv = await g(() => { const G = Splitsky.game; Splitsky.loadLevel(9, false); Splitsky.setState('playing'); G.player.invuln = 999; G.player.x = 400;
-    const n0 = G.balls.length, left0 = G.wavesLeft; for (let i = 0; i < 60 * 11; i++) { G.player.invuln = 999; Splitsky.update(1 / 60); }
-    const side = G.balls.filter(b => b.y < 200 && (b.x < 60 || b.x > Splitsky.getW() - 60)).length;
-    return { n0, n: G.balls.length, left0, left: G.wavesLeft }; });
-  check('side wave spawns a pair', wv.left === wv.left0 - 1 && wv.n >= wv.n0 + 2, JSON.stringify(wv));
+  // the opening balls are all there is: left alone until just before time-up, no ball appears or disappears
+  const idle = await g(() => { const G = Splitsky.game, bad = []; let runs = 0;
+    for (const d in Splitsky.DIFFS) { Splitsky.setDifficulty(d);
+      Splitsky.LEVELS.forEach((L, i) => {
+        Splitsky.loadLevel(i, false); Splitsky.setState('playing'); runs++;
+        let n = 0;
+        while (G.time > 0.1 && G.state === 'playing') { G.player.invuln = 999; Splitsky.update(1 / 60); n = Math.max(n, Math.abs(G.balls.length - L.balls.length)); }
+        if (n || G.state !== 'playing' || G.time > 0.2) bad.push([d, i + 1, G.state, G.balls.length, L.balls.length].join('/'));
+      });
+    }
+    Splitsky.setDifficulty('normal');
+    return { runs, bad }; });
+  check('no ball is ever added: 10 levels x 3 difficulties left alone until time-up', idle.runs === 30 && !idle.bad.length, JSON.stringify(idle));
 
   // victory & best score
-  await g(() => { const G = Splitsky.game; G.score = 12345; G.best = 0; localStorage.removeItem('splitsky.best.normal'); Splitsky.loadLevel(9, false); Splitsky.setState('playing'); G.wavesLeft = 0; G.player.invuln = 999; G.player.x = 150; G.balls = [Splitsky.makeBall(0, G.player.x, 1, 300)]; G.balls[0].vx = 0; G.shots = []; G.player.cd = 0; });
+  await g(() => { const G = Splitsky.game; G.score = 12345; G.best = 0; localStorage.removeItem('splitsky.best.normal'); Splitsky.loadLevel(9, false); Splitsky.setState('playing'); G.player.invuln = 999; G.player.x = 150; G.balls = [Splitsky.makeBall(0, G.player.x, 1, 300)]; G.balls[0].vx = 0; G.shots = []; G.player.cd = 0; });
   await page.keyboard.press('Space');
   await sleep(700);
   check('final level clear', await g(() => Splitsky.game.state) === 'clear', await g(() => JSON.stringify({st:Splitsky.game.state,b:Splitsky.game.balls.map(b=>[b.s,b.x|0,b.y|0]),p:Splitsky.game.player.x|0,sh:Splitsky.game.shots.length,lv:Splitsky.game.level})));
@@ -473,7 +489,7 @@ async function audioSuite(browser) {
   await page.screenshot({ path: OUT + '/gameplay.png' });
 
   // desktop: keyboard only, the mouse does not move or fire, no touch settings button
-  await page.evaluate(() => { const g = Splitsky.game; Splitsky.setState('playing'); g.balls = []; g.shots.length = 0; g.wavesLeft = 1; g.waveT = 1e9; g.freezeT = 1e9; g.player.cd = 0; g.player.invuln = 999; });
+  await page.evaluate(() => { const g = Splitsky.game; Splitsky.setState('playing'); g.balls = [Splitsky.makeBall(0, -1000, 1, 100)]; g.shots.length = 0; g.freezeT = 1e9; g.player.cd = 0; g.player.invuln = 999; });
   const dx0 = await page.evaluate(() => Splitsky.game.player.x);
   const cvr = await page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; });
   await page.mouse.move(cvr.x + 100, cvr.y + 300); await page.mouse.down(); await page.mouse.move(cvr.x + 400, cvr.y + 300, { steps: 6 }); await page.mouse.up();
@@ -514,7 +530,7 @@ async function audioSuite(browser) {
     if (!keep) await touchAt('touchEnd', extra);
   };
   const G = (fn, ...a) => m.evaluate(fn, ...a);
-  const quiet = () => G(() => { const g = Splitsky.game; g.balls = []; g.items = []; g.shots = []; g.player.cd = 0; g.player.invuln = 999; g.time = 60; g.wavesLeft = 1; g.waveT = 1e9; g.freezeT = 1e9; g.player.x = Splitsky.getW() / 2; }); // frozen + a pending wave: the level can't clear
+  const quiet = () => G(() => { const g = Splitsky.game; g.balls = [Splitsky.makeBall(0, -1000, 1, 100)]; g.items = []; g.shots = []; g.player.cd = 0; g.player.invuln = 999; g.time = 60; g.freezeT = 1e9; g.player.x = Splitsky.getW() / 2; }); // one frozen ball far off screen: the level can't clear
   // shots fired are counted with a hook on the shots array
   const countShots = () => G(() => { const g = Splitsky.game; window.__shots = 0; const push = Array.prototype.push; g.shots.push = function (...a) { window.__shots += a.length; return push.apply(this, a); }; });
   const shots = () => G(() => window.__shots);
@@ -696,6 +712,7 @@ async function audioSuite(browser) {
   const psim = await m.evaluate(runBotSim, 'normal');
   console.log('INFO portrait bot on normal:', psim.map(r => `L${r.lv}:${r.simSeconds}/${r.limit}s`).join(' '));
   for (const r of psim) check(`portrait bot clears level ${r.lv}`, r.state === 'clear' && r.bad === 0, JSON.stringify(r));
+  checkPops('portrait', psim);
   // balls: no leftover balloon wording, drawn radius equals the collision radius, squash is drawing only
   check('no balloon wording in the page', await G(async () => !/氣\s*球|balloon/i.test(document.title + document.documentElement.outerHTML)));
   const radii = await G(() => {

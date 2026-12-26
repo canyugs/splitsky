@@ -121,11 +121,10 @@ const SIZES = [ // r: radius, h: bounce height from floor, vx: horizontal speed,
   { r: 41, h: 310, vx: 110, pts: 50 },
 ];
 // difficulty presets. speed scales ball simulation time (horizontal + vertical), time scales the level timer,
-// wave scales the interval between side waves.
 const DIFFS = {
-  normal: { name: '普通', col: '#5fd4b4', lives: 3, maxLives: 5, speed: 1.0,  time: 1.0,  drop: 0.12, life: true,  invuln: 1.5, wave: 1.0,  desc: '3 條命 · 標準速度' },
-  hard:   { name: '困難', col: '#ffc94d', lives: 3, maxLives: 4, speed: 1.15, time: 0.85, drop: 0.09, life: true,  invuln: 1.2, wave: 0.8,  desc: '3 條命 · 速度 ×1.15 · 時間 −15%' },
-  hell:   { name: '地獄', col: '#ff5c86', lives: 1, maxLives: 1, speed: 1.3,  time: 0.75, drop: 0.07, life: false, invuln: 1.0, wave: 0.65, desc: '1 條命 · 無加命 · 速度 ×1.3 · 時間 −25%' },
+  normal: { name: '普通', col: '#5fd4b4', lives: 3, maxLives: 5, speed: 1.0,  time: 1.0,  drop: 0.12, life: true,  invuln: 1.5, desc: '3 條命 · 標準速度' },
+  hard:   { name: '困難', col: '#ffc94d', lives: 3, maxLives: 4, speed: 1.15, time: 0.85, drop: 0.09, life: true,  invuln: 1.2, desc: '3 條命 · 速度 ×1.15 · 時間 −15%' },
+  hell:   { name: '地獄', col: '#ff5c86', lives: 1, maxLives: 1, speed: 1.3,  time: 0.75, drop: 0.07, life: false, invuln: 1.0, desc: '1 條命 · 無加命 · 速度 ×1.3 · 時間 −25%' },
 };
 const DIFF_KEYS = ['normal', 'hard', 'hell'];
 const SHIELD_INVULN = 0.9;
@@ -148,19 +147,18 @@ const THEMES = [ // background gradient [top, bottom, accent]
   ['#231a3a', '#4b3a6e', '#e3d3ff'], ['#1a1f33', '#3f3550', '#ffe1a8'], ['#0f2433', '#274a5c', '#b6f5e2'],
   ['#25122e', '#5b2443', '#ffb3c6'],
 ];
-// balls: [size, x, dir]; plats: [x, y, w, h]; waves: pairs of new balls dropping from both side walls
-// { first: seconds until the first wave, every: seconds between waves, size, n: number of waves }
+// balls: [size, x, dir]; plats: [x, y, w, h]; the opening balls are all there is, new ones only come from splits
 const LEVELS = [
   { name: '晨光', time: 45,  balls: [[2, 200, 1], [1, 600, -1]], plats: [] },
   { name: '微風', time: 50,  balls: [[3, 260, 1], [1, 620, -1]], plats: [] },
   { name: '雙子', time: 60,  balls: [[3, 160, 1], [2, 640, -1]], plats: [[330, 250, 140, 14]] },
   { name: '屋簷', time: 65,  balls: [[3, 400, 1], [2, 120, -1], [2, 680, 1]], plats: [[90, 300, 160, 14], [550, 300, 160, 14]] },
-  { name: '迴廊', time: 75,  balls: [[3, 200, 1], [3, 600, -1], [1, 400, 1]], plats: [], waves: { first: 18, every: 20, size: 1, n: 1 } },
-  { name: '碎雨', time: 75,  balls: [[3, 120, 1], [2, 400, -1], [3, 680, -1], [1, 260, 1]], plats: [[230, 210, 340, 14]], waves: { first: 15, every: 20, size: 1, n: 2 } },
-  { name: '吊燈', time: 85,  balls: [[3, 160, 1], [3, 640, -1], [2, 400, 1]], plats: [[250, 40, 16, 170], [534, 40, 16, 170], [340, 300, 120, 14], [60, 330, 110, 14], [630, 330, 110, 14]], waves: { first: 14, every: 18, size: 2, n: 2 } },
-  { name: '風暴', time: 95,  balls: [[3, 150, 1], [3, 400, -1], [3, 650, 1]], plats: [[80, 300, 130, 14], [590, 300, 130, 14], [330, 230, 140, 14], [0, 360, 70, 14], [730, 360, 70, 14]], waves: { first: 12, every: 17, size: 2, n: 3 } },
-  { name: '迷宮', time: 105, balls: [[3, 130, 1], [3, 670, -1], [3, 330, 1], [2, 470, -1]], plats: [[0, 260, 150, 14], [650, 260, 150, 14], [250, 180, 300, 14], [370, 320, 60, 14], [160, 370, 70, 14], [570, 370, 70, 14]], waves: { first: 12, every: 16, size: 2, n: 3 } },
-  { name: '終章', time: 120, balls: [[3, 120, 1], [3, 400, -1], [3, 680, 1], [3, 260, -1], [2, 540, 1]], plats: [[180, 240, 120, 14], [500, 240, 120, 14], [350, 380, 100, 14], [0, 360, 80, 14], [720, 360, 80, 14], [0, 170, 110, 14], [690, 170, 110, 14]], waves: { first: 10, every: 15, size: 2, n: 4 } },
+  { name: '迴廊', time: 75,  balls: [[3, 200, 1], [3, 600, -1], [1, 400, 1]], plats: [] },
+  { name: '碎雨', time: 75,  balls: [[3, 120, 1], [2, 400, -1], [3, 680, -1], [1, 260, 1]], plats: [[230, 210, 340, 14]] },
+  { name: '吊燈', time: 85,  balls: [[3, 160, 1], [3, 640, -1], [2, 400, 1]], plats: [[250, 40, 16, 170], [534, 40, 16, 170], [340, 300, 120, 14], [60, 330, 110, 14], [630, 330, 110, 14]] },
+  { name: '風暴', time: 95,  balls: [[3, 150, 1], [3, 400, -1], [3, 650, 1]], plats: [[80, 300, 130, 14], [590, 300, 130, 14], [330, 230, 140, 14], [0, 360, 70, 14], [730, 360, 70, 14]] },
+  { name: '迷宮', time: 105, balls: [[3, 130, 1], [3, 670, -1], [3, 330, 1], [2, 470, -1]], plats: [[0, 260, 150, 14], [650, 260, 150, 14], [250, 180, 300, 14], [370, 320, 60, 14], [160, 370, 70, 14], [570, 370, 70, 14]] },
+  { name: '終章', time: 120, balls: [[3, 120, 1], [3, 400, -1], [3, 680, 1], [3, 260, -1], [2, 540, 1]], plats: [[180, 240, 120, 14], [500, 240, 120, 14], [350, 380, 100, 14], [0, 360, 80, 14], [720, 360, 80, 14], [0, 170, 110, 14], [690, 170, 110, 14]] },
 ];
 const ITEM_TABLE = ['rapid', 'rapid', 'rapid', 'rapid', 'rapid', 'double', 'double', 'double', 'double', 'double',
   'shield', 'shield', 'shield', 'shield', 'freeze', 'freeze', 'freeze', 'life']; // life ≈ 5.6% of drops
@@ -234,8 +232,6 @@ const SFX = {
   start:   { pri: 1, gap: 0.05, max: 1, len: 0.2, fn: k => seq(k, [440, 660], 0.07, 0.12, 'triangle', 0.16) },
   ready:   { pri: 1, gap: 0.2, max: 1, len: 0.5, fn: k => { tone(k, 392, 0.16, 'triangle', 0.18, null, 0.2); tone(k, 392, 0.16, 'triangle', 0.18, null, 0.5); } },
   go:      { pri: 1, gap: 0.2, max: 1, len: 0.35, fn: k => { tone(k, 784, 0.34, 'triangle', 0.24); tone(k, 1176, 0.3, 'sine', 0.1); } },
-  warn:    { pri: 2, gap: 0.5, max: 1, len: 0.7, fn: k => { for (let i = 0; i < 3; i++) { tone(k, 740, 0.11, 'square', 0.24, null, i * 0.24); tone(k, 554, 0.11, 'square', 0.24, null, i * 0.24 + 0.12); } } },
-  drop:    { pri: 1, gap: 0.2, max: 1, len: 0.45, fn: k => { tone(k, 1100, 0.42, 'sine', 0.2, 240); noise(k, 0.35, 0.14, 2400, 500); } },
   count:   { pri: 2, gap: 0.1, max: 2, len: 0.08, fn: (k, n) => { // n: seconds left, 10..1
     const f = 720 + (10 - n) * 62; tone(k, f, 0.09, 'square', 0.17 + (10 - n) * 0.012); tone(k, f * 2, 0.05, 'sine', 0.08);
   } },
@@ -435,7 +431,6 @@ const game = {
   state: 'title', // title | ready | playing | paused | clear | timeup | gameover | victory
   level: 0, score: 0, lives: 3, best: 0,
   diff: DIFFS[store.get('splitsky.diff', 'normal')] ? store.get('splitsky.diff', 'normal') : 'normal',
-  waves: null, waveT: 0, wavesLeft: 0,
   time: 0, timeMax: 0, stateT: 0, bonus: 0, freezeT: 0, shake: 0, newBest: false,
   balls: [], shots: [], items: [], parts: [], texts: [], plats: [],
   player: null, demo: [],
@@ -456,13 +451,10 @@ function loadLevel(i, keepPlayer) {
   game.plats = L.plats.map(p => ({ x: p[0] * k, y: p[1], w: p[2] * k, h: p[3] }));
   game.shots = []; game.items = []; game.parts = []; game.texts = [];
   game.time = game.timeMax = Math.ceil(L.time * D().time); game.freezeT = 0;
-  game.waves = L.waves || null;
-  game.wavesLeft = L.waves ? L.waves.n : 0;
-  game.waveT = L.waves ? L.waves.first * D().wave : 0;
   const old = game.player;
   game.player = newPlayer();
   if (keepPlayer && old) { game.player.shield = old.shield; }
-  game.waveWarned = false; game.bonusMax = 0;
+  game.bonusMax = 0;
   buildBg(i);
   setState('ready'); Snd.play('ready');
 }
@@ -491,15 +483,6 @@ function saveBest(announce) {
   if (announce && !game.newBest && game.best > 0) Snd.play('best');
   game.best = game.score; store.set('splitsky.best.' + game.diff, game.best);
   game.newBest = true;
-}
-function spawnWave() {
-  const s = game.waves.size, r = SIZES[s].r;
-  game.balls.push(makeBall(s, r + 4, 1, CEIL + r + 4), makeBall(s, W - r - 4, -1, CEIL + r + 4));
-  game.wavesLeft--;
-  game.waveT = game.waves.every * D().wave;
-  game.waveWarned = false;
-  popText(W / 2, CEIL + 40, '新球來襲！', '#ff9fb6');
-  Snd.play('drop');
 }
 
 // ---------- input ----------
@@ -968,13 +951,6 @@ function update(dt) {
   } else {
     const sub = Math.ceil(3 * D().speed + 0.5), h = dt * D().speed / sub;
     for (let k = 0; k < sub; k++) for (const b of game.balls) stepBall(b, h, game.plats);
-    // side waves (paused by time stop too)
-    if (game.wavesLeft > 0) {
-      game.waveT -= dt;
-      if (game.balls.length === 0) game.waveT = Math.min(game.waveT, 0.8); // don't make the player wait
-      if (game.waveT <= 1.5 && !game.waveWarned) { game.waveWarned = true; Snd.play('warn'); }
-      if (game.waveT <= 0) spawnWave();
-    }
   }
   for (const b of game.balls) b.hitT += dt;
 
@@ -1001,7 +977,7 @@ function update(dt) {
     if (it.life <= 0) { game.items.splice(i, 1); Snd.play('itemGone'); }
   }
 
-  if (game.balls.length === 0 && game.wavesLeft === 0) {
+  if (game.balls.length === 0) {
     game.bonus = game.bonusMax = Math.ceil(game.time) * 10;
     game.shots = [];
     setState('clear'); Snd.play('clear');

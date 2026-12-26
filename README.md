@@ -9,12 +9,12 @@ An original ball-splitting arcade game built with HTML5 Canvas and vanilla JavaS
 Pilot a small robot along the ground and fire a beam straight up. A hit splits a ball into two smaller ones that fly apart. The smallest size pops for good. Clear every ball before the timer runs out, and don't let one touch you.
 
 - 4 ball sizes. Smaller balls bounce lower and score more (50 / 80 / 120 / 200).
-- 10 levels with rising difficulty and platforms that block shots and bounce balls. From level 5 on, new balls drop in from both walls at intervals, and the level only clears once every wave has arrived and been popped.
+- 10 levels with rising difficulty and platforms that block shots and bounce balls. Every ball is on screen from the start. New ones only come from splits, and a level clears as soon as the last ball is gone.
 - Lives, a short invincibility after a hit, a tight per-level timer, and a time bonus on clear.
 - Power-ups (12% drop chance on Normal): rapid fire, double shot, shield, time stop, and a rare extra life.
 - Three difficulties, chosen on the title screen. Each keeps its own high score.
 - High scores, the chosen difficulty and the mute setting are saved in `localStorage`.
-- All sound is synthesized with the Web Audio API. Balls bounce at a pitch that matches their size, each power-up has its own sound, and there are warnings before side waves, before a power-up ends and in the last 10 seconds.
+- All sound is synthesized with the Web Audio API. Balls bounce at a pitch that matches their size, each power-up has its own sound, and there are warnings before a power-up ends and in the last 10 seconds.
 
 ## Difficulty
 
@@ -26,7 +26,6 @@ Pilot a small robot along the ground and fire a beam straight up. A hit splits a
 | Power-up drop chance | 12% | 9% | 7% |
 | Extra life item | rare | rare | none |
 | Invincibility after a hit | 1.5 s | 1.2 s | 1.0 s |
-| Side-wave interval | 100% | 80% | 65% |
 
 ## Controls
 
@@ -68,7 +67,7 @@ npm test       # headless Chrome smoke test (desktop and mobile sizes)
 
 `npm test` uses `puppeteer-core` with an installed Chrome or Chromium. Set `CHROME_PATH` if it isn't found automatically. Screenshots go to `screenshots/`, or to `SCREENSHOT_DIR` if set.
 
-The smoke test covers movement, shooting, splitting, scoring, every power-up, losing lives, time-up, level clear, pause, mute, difficulty presets and per-difficulty high scores, side waves, a bot that clears all 10 levels on Normal with the real timer, and all three touch modes with simulated touch and `deviceorientation` events (drag distance, auto fire, multi-touch tap, tilt dead zone and direction, iOS permission granted or denied, no-sensor fallback, saved settings), and mobile layouts at 390×844, 844×390, 360×640 and 667×375 (only the pause button outside the game, no scroll or zoom). It also renders every sound offline to check that it is audible and never clips, counts which sounds each game event plays, and checks bounce throttling, mute, pause and recovery after the audio is suspended.
+The smoke test covers movement, shooting, splitting, scoring, every power-up, losing lives, time-up, level clear, pause, mute, difficulty presets and per-difficulty high scores, ball counts (no ball ever appears except by splitting), a bot that clears all 10 levels on Normal with the real timer, and all three touch modes with simulated touch and `deviceorientation` events (drag distance, auto fire, multi-touch tap, tilt dead zone and direction, iOS permission granted or denied, no-sensor fallback, saved settings), and mobile layouts at 390×844, 844×390, 360×640 and 667×375 (only the pause button outside the game, no scroll or zoom). It also renders every sound offline to check that it is audible and never clips, counts which sounds each game event plays, and checks bounce throttling, mute, pause and recovery after the audio is suspended.
 
 Set `SUITE` to `desktop`, `mobile` or `audio` to run one part.
 
