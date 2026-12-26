@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [desktop, home, mobile, audio, music]
+        suite: [desktop, home, mobile, audio, music, version]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,9 +40,17 @@ jobs:
           path: screenshots/
           if-no-files-found: ignore
 
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: node scripts/check-version.js
+
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: test
+    needs: [test, version]
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -56,10 +64,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Prepare site
-        run: |
-          mkdir -p _site
-          cp index.html _site/
-          touch _site/.nojekyll
+        env:
+          BUILD_COMMIT: ${{ github.sha }}
+        run: node scripts/build.js _site
       - uses: actions/configure-pages@v5
         with:
           enablement: true

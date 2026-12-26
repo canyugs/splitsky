@@ -46,24 +46,21 @@ The same four icon buttons sit outside the game on every device, below it or bes
 
 | Button | What it does |
 | --- | --- |
-| ? | Short help: how to play, the power-ups, and the controls for your device |
-| Speaker | Silences everything, or restores it (same as M) |
+| Pause | Pauses and continues. Hidden when there is nothing to pause; its empty place is at the free end of the row, so the other buttons never move. |
 | Gear | Settings: music and effects switches, fullscreen, and the touch controls on phones |
-| Pause | Pauses and continues. Hidden when there is nothing to pause. |
+| Speaker | Silences everything, or restores it (same as M) |
+| ? | Short help: how to play, the power-ups, and the controls for your device |
 
 Opening help or settings during play pauses the game, and closing the panel leaves it on the pause screen. Close a panel with its button, Esc, or a tap outside it.
 
 Music (音樂) and effects (音效) have separate switches in the settings. The speaker button restores each to its own switch. Everything is saved in `localStorage`. Browsers only allow sound after the first key press or tap, so the title music starts then.
 
-Touch (phones and tablets) has no fixed move or fire buttons. The whole screen, including the free area under the game in portrait, is the touch surface. Pick one of three control modes in the settings. The choice and sensitivities are saved in `localStorage`, and each mode shows a short hint until you have used it once.
+Touch (phones and tablets) has no fixed move or fire buttons. The whole screen, including the free area under the game in portrait, is the touch surface. Pick one of two control modes in the settings. The choice and sensitivities are saved in `localStorage`, and each mode shows a short hint until you have used it once.
 
 | Mode | Move | Fire |
 | --- | --- | --- |
 | Drag + auto fire (default) | Slide a finger left or right anywhere. The robot follows the finger's relative movement (adjustable sensitivity), so the finger never covers it. | Automatic while a finger is down, stops on release |
 | Drag + tap | The first finger slides to move | Tap with any other finger (multi-touch). A quick tap with the moving finger also fires. |
-| Tilt + tap | Tilt the phone left or right, with a dead zone and adjustable sensitivity. Works in portrait and landscape. | Tap anywhere |
-
-Tilt uses `DeviceOrientationEvent`. On iOS the browser asks for motion permission when you pick the mode, or on the first tap of a later visit. If permission is denied or the device has no sensor, the game says so and switches back to drag + auto fire.
 
 The game pauses automatically when the tab loses focus.
 
@@ -81,16 +78,33 @@ npm test       # headless Chrome smoke test (desktop and mobile sizes)
 
 `npm test` uses `puppeteer-core` with an installed Chrome or Chromium. Set `CHROME_PATH` if it isn't found automatically. Screenshots go to `screenshots/`, or to `SCREENSHOT_DIR` if set.
 
-The smoke test covers movement, shooting, splitting, scoring, every power-up, losing lives, time-up, level clear, pause, mute, difficulty presets and per-difficulty high scores, ball counts (no ball ever appears except by splitting), a bot that clears all 10 levels on Normal with the real timer, and all three touch modes with simulated touch and `deviceorientation` events (drag distance, auto fire, multi-touch tap, tilt dead zone and direction, iOS permission granted or denied, no-sensor fallback, saved settings), and mobile layouts at 390×844, 844×390, 360×640 and 667×375 (only the toolbar outside the game, no scroll or zoom), and the toolbar, help panel and title screen on desktop and four phone sizes (every button on the title, playing and pause screens, sound button against the separate switches, nothing overlapping on the title screen). It also renders every sound offline to check that it is audible and never clips, counts which sounds each game event plays, and checks bounce throttling, mute, pause and recovery after the audio is suspended. The music is rendered offline too (audible, no clipping, no gap or click where the loop starts over, quieter than the effects), and its live schedule, both switches, old saved settings and cost per frame are checked.
+The smoke test covers movement, shooting, splitting, scoring, every power-up, losing lives, time-up, level clear, pause, mute, difficulty presets and per-difficulty high scores, ball counts (no ball ever appears except by splitting), a bot that clears all 10 levels on Normal with the real timer, both touch modes with simulated touch (drag distance, auto fire, multi-touch tap, saved settings, saves from an older version), and mobile layouts at 390×844, 844×390, 360×640 and 667×375 (only the toolbar outside the game, no scroll or zoom), and the toolbar, help panel and title screen on desktop and four phone sizes (every button on the title, playing and pause screens, sound button against the separate switches, nothing overlapping on the title screen). It also renders every sound offline to check that it is audible and never clips, counts which sounds each game event plays, and checks bounce throttling, mute, pause and recovery after the audio is suspended. The music is rendered offline too (audible, no clipping, no gap or click where the loop starts over, quieter than the effects), and its live schedule, both switches, old saved settings and cost per frame are checked.
 
-Set `SUITE` to `desktop`, `home`, `mobile`, `audio` or `music` to run one part.
+Set `SUITE` to `desktop`, `home`, `mobile`, `audio`, `music` or `version` to run one part. Set `GAME_URL` to test an online copy instead of the local file.
+
+The `version` part serves real builds from a local server with GitHub's 10-minute browser cache. It checks the version label, newer / same / older / unreachable versions, that one tap brings the new version without a reload loop, that saved data survives, and the version rule itself.
+
+## Versions
+
+The version number lives in `package.json` only. Raise it whenever `index.html` changes:
+
+```bash
+npm version minor --no-git-tag-version   # new feature, 1.6.0 -> 1.7.0
+npm version patch --no-git-tag-version   # small fix, 1.6.0 -> 1.6.1
+```
+
+Do it in the same commit as the game change, or in a later one. CI runs `scripts/check-version.js` and fails, without deploying, if `index.html` has changed since the version was last raised.
+
+`scripts/build.js` writes the online files to `_site/`: `index.html` with the version, commit and time filled in, and `version.json` with the same three values. The title screen shows the version in its corner, and the settings panel shows all three (Taiwan time). A file opened from disk shows 開發版 (development copy).
+
+The online game reads `version.json` past the cache when the title screen loads or comes back from the background. If a newer version is online, a notice appears next to the version number, and one tap loads it. It never reloads by itself, never checks during a game, and ignores failures.
 
 ## Deployment (CI/CD)
 
 `.github/workflows/ci-deploy.yml` runs on every push and pull request to `main`:
 
-1. **test**: `npm ci`, `npm run lint`, then `npm test` against the runner's preinstalled Chrome. Screenshots are uploaded as a build artifact.
-2. **deploy** (pushes to `main` only, after tests pass): copies `index.html` into `_site/` and publishes it to GitHub Pages with `actions/deploy-pages`.
+1. **test**: `npm ci`, `npm run lint`, then `npm test` against the runner's preinstalled Chrome. A separate **version** job checks the version rule. Screenshots are uploaded as a build artifact.
+2. **deploy** (pushes to `main` only, after both pass): builds `_site/` with `scripts/build.js` and publishes it to GitHub Pages with `actions/deploy-pages`.
 
 One-time setup for a new copy of the repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**. After that, every push to `main` that passes tests goes live within a minute or two.
 

@@ -40,6 +40,12 @@
     background:rgba(13,17,34,.86);box-shadow:0 0 0 1px rgba(255,255,255,.14);color:#fff;font-size:14px;font-weight:600;line-height:1.5;text-align:center;
     pointer-events:none;opacity:0;transition:opacity .25s}
   #toast.on{opacity:1}
+  #ver{position:absolute;left:12px;bottom:0;height:6%;display:none;align-items:center;gap:10px;font-size:12px;line-height:1;color:#9aa3c7;white-space:nowrap;pointer-events:none}
+  #ver.on{display:flex}
+  #verNew{appearance:none;border:0;background:none;padding:0;margin:0;font:inherit;font-weight:700;color:#ffc94d;position:relative;cursor:pointer;pointer-events:auto;touch-action:none}
+  #verNew::after{content:"";position:absolute;inset:-30px -10px -6px} /* finger-sized, the text itself stays in the floor strip */
+  #verNew:focus{outline:none}
+  #verNew:focus-visible{outline:2px solid #7cc7ff;outline-offset:2px}
   #zone{display:none}
   body.touch.portrait #app{grid-template-rows:auto 1fr;grid-template-areas:"stage" "zone";align-content:stretch}
   body.touch.portrait #zone{grid-area:zone;display:flex;align-items:center;justify-content:center;align-self:stretch;justify-self:stretch;
@@ -48,7 +54,7 @@
   body.touch.portrait #zone.show{opacity:1}
   body.touch.landscape #stage{flex-direction:row;align-items:flex-start}
   body.touch.landscape #tools{flex-direction:column;justify-content:flex-start;min-height:0}
-  body.touch.landscape #toolBtns{margin:0;flex-direction:column}
+  body.touch.landscape #toolBtns{margin:0;flex-direction:column-reverse}
   .modal{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;background:rgba(5,8,20,.72)}
   .modal.open{display:flex}
   .modal .panel{touch-action:pan-y;overscroll-behavior:contain;width:calc(100% - 28px);max-width:380px;max-height:calc(100% - 20px);overflow:auto;box-sizing:border-box;padding:16px;border-radius:18px;
@@ -63,13 +69,12 @@
   #settings .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:14px}
   #settings .row .btn{min-width:44px;height:44px;font-size:20px;font-weight:700}
   #settings .row output{min-width:52px;text-align:center;font-weight:700}
-  #settings .row.dis{opacity:.4}
   #settings .acts .btn{flex:1;font-size:15px;font-weight:700;padding:0 8px}
   #settings #sClose{background:#5fd4b4;color:#0d1122}
-  #setMsg{margin-top:10px;font-size:13px;color:#ffc94d;min-height:0;text-align:center}
+  #about{margin:10px 0 0;font-size:12px;line-height:1.5;color:#9aa3c7;text-align:center}
   @media (orientation:landscape) and (max-height:520px){
     .modal .panel{max-width:660px;padding:12px}
-    #settings .modes{grid-template-columns:repeat(3,1fr)}
+    #settings .modes{grid-template-columns:1fr 1fr}
     .modal h2{margin-bottom:6px;font-size:16px}
     #settings .row{margin-top:6px}
     #help .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
@@ -93,14 +98,15 @@
   <div id="stage">
     <div id="cvwrap">
       <canvas id="cv" width="800" height="500" aria-label="Splitsky 遊戲畫面"></canvas>
+      <div id="ver"><span id="verTxt"></span><button id="verNew" hidden></button></div>
       <div id="toast" role="status" aria-live="polite"></div>
     </div>
     <div id="tools">
       <div class="grp" id="toolBtns">
-        <button class="btn small" id="bHelp" aria-label="說明" title="說明"><svg viewBox="0 0 24 24"><path d="M8 8.6a4 4 0 1 1 5.9 3.5c-1.3.7-1.9 1.5-1.9 2.9"/><path d="M12 19.2v.1" stroke-width="3"/></svg></button>
-        <button class="btn small" id="bMute" aria-label="關閉聲音" title="關閉聲音（M）"><svg viewBox="0 0 24 24" id="muteIcon"></svg></button>
-        <button class="btn small" id="bSet" aria-label="設定" title="設定"><svg viewBox="0 0 24 24"><path style="fill:currentColor;stroke-width:1" fill-rule="evenodd" d="M9.9 4.4L10.2 1.4L13.8 1.4L14.1 4.4L15.9 5.1L18.2 3.2L20.8 5.8L18.9 8.1L19.6 9.9L22.6 10.2L22.6 13.8L19.6 14.1L18.9 15.9L20.8 18.2L18.2 20.8L15.9 18.9L14.1 19.6L13.8 22.6L10.2 22.6L9.9 19.6L8.1 18.9L5.8 20.8L3.2 18.2L5.1 15.9L4.4 14.1L1.4 13.8L1.4 10.2L4.4 9.9L5.1 8.1L3.2 5.8L5.8 3.2L8.1 5.1zM12 8.4a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0-7.2z"/></svg></button>
         <button class="btn small gone" id="bPause" aria-label="暫停" title="暫停（P）"><svg viewBox="0 0 24 24" id="pauseIcon"></svg></button>
+        <button class="btn small" id="bSet" aria-label="設定" title="設定"><svg viewBox="0 0 24 24"><path style="fill:currentColor;stroke-width:1" fill-rule="evenodd" d="M9.9 4.4L10.2 1.4L13.8 1.4L14.1 4.4L15.9 5.1L18.2 3.2L20.8 5.8L18.9 8.1L19.6 9.9L22.6 10.2L22.6 13.8L19.6 14.1L18.9 15.9L20.8 18.2L18.2 20.8L15.9 18.9L14.1 19.6L13.8 22.6L10.2 22.6L9.9 19.6L8.1 18.9L5.8 20.8L3.2 18.2L5.1 15.9L4.4 14.1L1.4 13.8L1.4 10.2L4.4 9.9L5.1 8.1L3.2 5.8L5.8 3.2L8.1 5.1zM12 8.4a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0-7.2z"/></svg></button>
+        <button class="btn small" id="bMute" aria-label="關閉聲音" title="關閉聲音（M）"><svg viewBox="0 0 24 24" id="muteIcon"></svg></button>
+        <button class="btn small" id="bHelp" aria-label="說明" title="說明"><svg viewBox="0 0 24 24"><path d="M8 8.6a4 4 0 1 1 5.9 3.5c-1.3.7-1.9 1.5-1.9 2.9"/><path d="M12 19.2v.1" stroke-width="3"/></svg></button>
       </div>
     </div>
   </div>
@@ -112,13 +118,11 @@
     <div class="modes tch">
       <button class="btn mode" data-mode="drag"><b>拖曳＋自動射擊</b><span>任何地方左右滑動移動，按住自動連射</span></button>
       <button class="btn mode" data-mode="dragtap"><b>拖曳＋點擊射擊</b><span>一指滑動移動，另一指點擊射擊</span></button>
-      <button class="btn mode" data-mode="tilt"><b>傾斜＋點擊射擊</b><span>左右傾斜手機移動，點畫面射擊</span></button>
     </div>
-    <div class="row tch" id="rowDrag"><span>拖曳靈敏度</span><span style="display:flex;align-items:center;gap:6px"><button class="btn" id="sDragM" aria-label="降低拖曳靈敏度">−</button><output id="oDrag"></output><button class="btn" id="sDragP" aria-label="提高拖曳靈敏度">＋</button></span></div>
-    <div class="row tch" id="rowTilt"><span>傾斜靈敏度</span><span style="display:flex;align-items:center;gap:6px"><button class="btn" id="sTiltM" aria-label="降低傾斜靈敏度">−</button><output id="oTilt"></output><button class="btn" id="sTiltP" aria-label="提高傾斜靈敏度">＋</button></span></div>
-    <div id="setMsg" class="tch" role="status"></div>
+    <div class="row tch"><span>拖曳靈敏度</span><span style="display:flex;align-items:center;gap:6px"><button class="btn" id="sDragM" aria-label="降低拖曳靈敏度">−</button><output id="oDrag"></output><button class="btn" id="sDragP" aria-label="提高拖曳靈敏度">＋</button></span></div>
     <div class="row acts"><button class="btn" id="sMusic">音樂：開</button><button class="btn" id="sSfx">音效：開</button></div>
     <div class="row acts"><button class="btn" id="sFs">全螢幕</button><button class="btn" id="sClose">完成</button></div>
+    <p id="about"></p>
   </div>
 </div>
 <div id="help" class="modal" role="dialog" aria-modal="true" aria-label="說明">
@@ -139,6 +143,8 @@
 'use strict';
 
 // ---------- constants ----------
+// scripts/build.js puts { version, commit, time } here for the online copy; a file opened from disk stays null
+const BUILD = null;
 const BASE_W = 800, H = 500, CEIL = 40, FLOOR = 470, G = 700;
 let W = BASE_W; // world width: 800 normally, 600 on portrait phones (levels are scaled horizontally)
 const SIZES = [ // r: radius, h: bounce height from floor, vx: horizontal speed, pts: score
@@ -198,6 +204,7 @@ const bounceV = s => Math.sqrt(2 * G * SIZES[s].h);
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
 
 // ---------- sound (all synthesised with Web Audio) ----------
@@ -289,7 +296,6 @@ const SFX = {
   close:   { pri: 1, gap: 0.05, max: 1, len: 0.14, fn: k => seq(k, [880, 587], 0.06, 0.07, 'sine', 0.14) },
   pause:   { pri: 1, gap: 0.05, max: 1, len: 0.18, fn: k => seq(k, [660, 440], 0.08, 0.09, 'triangle', 0.16) },
   resume:  { pri: 1, gap: 0.05, max: 1, len: 0.18, fn: k => seq(k, [440, 660], 0.08, 0.09, 'triangle', 0.16) },
-  deny:    { pri: 1, gap: 0.1, max: 1, len: 0.3, fn: k => seq(k, [294, 247], 0.13, 0.13, 'triangle', 0.22) },
 };
 const MUSIC_VOL = 0.5;
 const Snd = {
@@ -630,7 +636,7 @@ function confirmAction() {
   const st = game.state;
   if (st === 'title') startGame();
   else if (st === 'clear' && game.stateT > 0.8) nextLevel();
-  else if ((st === 'gameover' || st === 'victory') && game.stateT > 1.0) { Snd.cut(); Snd.play('ui'); setState('title'); }
+  else if ((st === 'gameover' || st === 'victory') && game.stateT > 1.0) { Snd.cut(); Snd.play('ui'); setState('title'); checkUpdate(); }
   else if (st === 'paused') togglePause();
 }
 const canPause = () => game.state === 'playing' || game.state === 'ready' || game.state === 'paused';
@@ -716,16 +722,15 @@ function diffPills() {
 const MODES = {
   drag: { name: '拖曳＋自動射擊', hint: '在畫面任何地方左右滑動來移動<br>手指按住會自動連射，放開就停' },
   dragtap: { name: '拖曳＋點擊射擊', hint: '一指左右滑動來移動<br>用另一指點畫面射擊（單指輕點也能射）' },
-  tilt: { name: '傾斜＋點擊射擊', hint: '左右傾斜手機來移動<br>點畫面任何地方射擊' },
 };
-const ZONE_TXT = { drag: '↔ 在這裡左右滑動移動<br>按住自動射擊', dragtap: '↔ 一指在這裡滑動移動<br>另一指點擊射擊', tilt: '左右傾斜手機移動<br>點這裡或畫面射擊' };
+const ZONE_TXT = { drag: '↔ 在這裡左右滑動移動<br>按住自動射擊', dragtap: '↔ 一指在這裡滑動移動<br>另一指點擊射擊' };
+// a control mode that no longer exists becomes the default one, and what it had saved is removed
+if (!MODES[store.get('splitsky.ctl', 'drag')]) store.set('splitsky.ctl', 'drag');
+for (const k of ['tiltSens', 'hint.tilt', 'used.tilt']) store.del('splitsky.' + k);
 const ctl = {
-  mode: MODES[store.get('splitsky.ctl', 'drag')] ? store.get('splitsky.ctl', 'drag') : 'drag',
+  mode: store.get('splitsky.ctl', 'drag'),
   dragSens: clamp(+store.get('splitsky.dragSens', 1.5) || 1.5, 0.5, 3),
-  tiltSens: clamp(+store.get('splitsky.tiltSens', 1) || 1, 0.5, 2),
-  tilt: 0, tiltSeen: false, tiltOk: false, tiltPending: false,
 };
-const TILT_DEAD = 3, TILT_FULL = 20; // degrees: dead zone, angle for full speed at sensitivity 1
 const ptrs = new Map(); // active touch pointers: id -> { x, x0, y0, t0, moved, role }
 let movePtr = null;
 function resetTouch() { ptrs.clear(); movePtr = null; touch.fire = false; touch.dx = 0; }
@@ -755,79 +760,20 @@ function syncZone() { zoneEl.classList.toggle('show', canPause() && !store.get(z
 function trackZone() {
   if (game.state !== 'playing' || !game.player) return;
   if (zoneEl.classList.contains('show')) {
-    if (movePtr !== null || ctl.mode === 'tilt') zoneMoved += Math.min(40, Math.abs(game.player.x - zoneX));
+    if (movePtr !== null) zoneMoved += Math.min(40, Math.abs(game.player.x - zoneX));
     if (zoneMoved > 100) { zoneMoved = 0; store.set(zoneKey(), true); syncZone(); }
   }
   zoneX = game.player.x;
 }
-function screenAngle() {
-  const so = screen.orientation;
-  const a = so && typeof so.angle === 'number' ? so.angle : (+window.orientation || 0);
-  return ((Math.round(a / 90) * 90) % 360 + 360) % 360;
-}
-// How far the screen's right edge points down, in degrees, for any way the phone is held.
-// Uses the gravity direction from beta/gamma, so portrait, landscape and upside-down all map the same way.
-function screenTilt(beta, gamma, angle) {
-  const b = beta * Math.PI / 180, g = gamma * Math.PI / 180;
-  const ux = -Math.cos(b) * Math.sin(g), uy = Math.sin(b); // "up" in device coordinates
-  const a = angle === undefined ? screenAngle() : angle;
-  const t = a === 90 ? uy : a === 180 ? ux : a === 270 ? -uy : -ux;
-  return Math.asin(clamp(t, -1, 1)) * 180 / Math.PI;
-}
-function tiltAxis() {
-  const m = Math.abs(ctl.tilt), full = TILT_FULL / ctl.tiltSens;
-  if (m < TILT_DEAD) return 0;
-  return Math.sign(ctl.tilt) * Math.min(1, (m - TILT_DEAD) / (full - TILT_DEAD));
-}
-window.addEventListener('deviceorientation', e => {
-  if (e.beta == null || e.gamma == null) return;
-  ctl.tiltSeen = true; ctl.tilt = screenTilt(e.beta, e.gamma);
-});
-const setMsgEl = document.getElementById('setMsg');
-function setMsg(t) { setMsgEl.textContent = t || ''; }
 function applyMode(m) {
   ctl.mode = m; store.set('splitsky.ctl', m); resetTouch();
   zoneEl.innerHTML = ZONE_TXT[m]; zoneMoved = 0; syncZone();
   document.querySelectorAll('#settings .mode').forEach(b => b.classList.toggle('sel', b.dataset.mode === m));
-  document.getElementById('rowDrag').classList.toggle('dis', m === 'tilt');
-  document.getElementById('rowTilt').classList.toggle('dis', m !== 'tilt');
 }
-// must be called from a tap (iOS only shows the motion permission prompt during a user gesture)
-function enableTilt() {
-  if (ctl.tiltPending) return;
-  const fail = why => {
-    ctl.tiltPending = false; ctl.tiltOk = false; applyMode('drag');
-    const msg = why === 'denied' ? '沒有取得動作感測權限，已改回「拖曳＋自動射擊」。可在瀏覽器設定允許「動作與方向」後再選一次。'
-                                 : '這台裝置或瀏覽器不支援傾斜感測，已改回「拖曳＋自動射擊」。';
-    setMsg(msg); showToast(msg, 4500); Snd.play('deny');
-  };
-  if (typeof DeviceOrientationEvent === 'undefined') { fail('unsupported'); return; }
-  ctl.tiltPending = true; setMsg('正在啟用傾斜感測器…');
-  const waitData = () => {
-    const t0 = performance.now();
-    const tick = () => {
-      if (ctl.tiltSeen) { ctl.tiltPending = false; ctl.tiltOk = true; applyMode('tilt'); setMsg('傾斜已啟用：左右傾斜手機試試看'); Snd.play('open'); }
-      else if (performance.now() - t0 > 1500) fail('unsupported');
-      else setTimeout(tick, 100);
-    };
-    tick();
-  };
-  let req = null;
-  if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-    try { req = DeviceOrientationEvent.requestPermission(); } catch (_) { fail('denied'); return; }
-  }
-  if (req && req.then) req.then(r => { if (r === 'granted') waitData(); else fail('denied'); }, () => fail('denied'));
-  else waitData();
-}
-function chooseMode(m) {
-  Snd.init(); Snd.play('ui'); setMsg('');
-  if (m === 'tilt') { applyMode('tilt'); enableTilt(); }
-  else applyMode(m);
-}
+function chooseMode(m) { Snd.init(); Snd.play('ui'); applyMode(m); }
 const settingsEl = document.getElementById('settings');
 function syncSettings() {
   document.getElementById('oDrag').textContent = ctl.dragSens.toFixed(2).replace(/0$/, '') + '×';
-  document.getElementById('oTilt').textContent = ctl.tiltSens.toFixed(2).replace(/0$/, '') + '×';
   for (const [id, name, ch] of [['sMusic', '音樂', Music], ['sSfx', '音效', Snd]]) {
     const on = ch.on && !Snd.muted, el = document.getElementById(id);
     el.textContent = name + (on ? '：開' : '：關'); el.setAttribute('aria-pressed', on); el.classList.toggle('off', !on);
@@ -840,7 +786,7 @@ const panelOpen = () => settingsEl.classList.contains('open') || helpEl.classLis
 function openPanel(el) {
   Snd.init(); resetTouch(); keys.left = keys.right = keys.fire = false;
   if (game.state === 'playing' || game.state === 'ready') togglePause();
-  Snd.play('open'); setMsg(''); syncSettings();
+  Snd.play('open'); syncSettings();
   document.getElementById('helpTouch').innerHTML = `<b>${MODES[ctl.mode].name}</b><br>${MODES[ctl.mode].hint}<br>（可在設定裡換操作方式）`;
   el.classList.add('open'); el.querySelector('.panel').scrollTop = 0; appEl.inert = true;
 }
@@ -855,8 +801,6 @@ document.querySelectorAll('#settings .mode').forEach(b => onTap(b, () => chooseM
 const bump = (k, d, lo, hi, key) => { ctl[k] = clamp(Math.round((ctl[k] + d) * 100) / 100, lo, hi); store.set(key, ctl[k]); Snd.play('step'); syncSettings(); };
 onTap('sDragM', () => bump('dragSens', -0.25, 0.5, 3, 'splitsky.dragSens'));
 onTap('sDragP', () => bump('dragSens', 0.25, 0.5, 3, 'splitsky.dragSens'));
-onTap('sTiltM', () => bump('tiltSens', -0.25, 0.5, 2, 'splitsky.tiltSens'));
-onTap('sTiltP', () => bump('tiltSens', 0.25, 0.5, 2, 'splitsky.tiltSens'));
 function toggleChannel(ch, other) {
   if (Snd.muted) { Snd.setMuted(false); ch.setOn(true); other.setOn(false); } // both showed "off": turn on just the one that was tapped
   else ch.setOn(!ch.on);
@@ -868,6 +812,47 @@ onTap('sFs', () => { Snd.play('ui'); toggleFullscreen(); });
 onTap('sClose', closePanel); onTap('hClose', closePanel);
 onTap('bSet', () => openPanel(settingsEl)); onTap('bHelp', () => openPanel(helpEl));
 for (const el of [settingsEl, helpEl]) el.addEventListener('pointerdown', e => { if (e.target === el) { e.preventDefault(); closePanel(); } });
+
+// ---------- version and updates ----------
+const verNewEl = document.getElementById('verNew');
+const NEW_TXT = '有新版本，點一下更新';
+let updating = false;
+document.getElementById('verTxt').textContent = BUILD ? 'v' + BUILD.version : '開發版';
+document.getElementById('about').textContent = !BUILD ? '開發版'
+  : `v${BUILD.version}・${BUILD.commit}・${new Date(Date.parse(BUILD.time) + 288e5).toISOString().slice(0, 16).replace('T', ' ')}（台灣時間）`;
+function newer(a, b) { // "1.10.0" is newer than "1.9.3"
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+}
+// only asks on the title screen; offline or any other failure is ignored
+async function checkUpdate() {
+  if (!BUILD || updating || game.state !== 'title') return;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const on = newer((await r.json()).version, BUILD.version);
+    if (!updating) { verNewEl.hidden = !on; verNewEl.textContent = NEW_TXT; }
+  } catch (_) {}
+}
+// Browsers may keep the page for 10 minutes, so a plain reload can bring the old one back. Fetch the new page past
+// the cache first, and only leave when it really is newer. The ?u= address is one no cache has seen.
+async function applyUpdate() {
+  if (updating) return;
+  updating = true; verNewEl.textContent = '更新中…';
+  try {
+    const url = location.origin + location.pathname, r = await fetch(url, { cache: 'reload' });
+    const m = /const BUILD = \{"version":"([\d.]+)"/.exec(await r.text());
+    if (!r.ok || !m || !newer(m[1], BUILD.version)) throw new Error('not there yet');
+    if (game.state !== 'title') throw new Error('a game has started');
+    location.replace(url + '?u=' + Date.now().toString(36));
+  } catch (_) { updating = false; verNewEl.textContent = '暫時無法更新，請稍後再點'; }
+}
+onTap(verNewEl, applyUpdate);
+if (/^\?u=/.test(location.search)) history.replaceState(null, '', location.pathname);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+window.addEventListener('pageshow', e => { if (e.persisted) checkUpdate(); });
+checkUpdate();
 
 function menuTap(e) {
   if (game.state === 'title') {
@@ -888,7 +873,7 @@ appEl.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && !isTouch()) return; // desktop plays with the keyboard only
   try { appEl.setPointerCapture(e.pointerId); } catch (_) {}
   const P = { x: e.clientX, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: 0, role: 'fire' };
-  if (ctl.mode !== 'tilt' && movePtr === null) { P.role = 'move'; movePtr = e.pointerId; }
+  if (movePtr === null) { P.role = 'move'; movePtr = e.pointerId; }
   ptrs.set(e.pointerId, P);
   if ((ctl.mode === 'drag' || P.role === 'fire') && st === 'playing') fireQueued = true;
   updateTouchFire();
@@ -916,8 +901,6 @@ const ptrUp = e => {
   updateTouchFire();
 };
 ['pointerup', 'pointercancel'].forEach(t => appEl.addEventListener(t, ptrUp));
-// tilt chosen earlier: iOS asks for permission again on the first tap of a new visit
-appEl.addEventListener('pointerup', e => { if (ctl.mode === 'tilt' && !ctl.tiltOk && !ctl.tiltPending && e.pointerType !== 'mouse') enableTilt(); });
 function enableTouchUI() { if (!document.body.classList.contains('touch')) { document.body.classList.add('touch'); resize(); } }
 if (('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer:coarse)').matches)) document.body.classList.add('touch');
 window.addEventListener('touchstart', enableTouchUI, { passive: true });
@@ -932,6 +915,7 @@ function syncButtons() {
   bp.classList.toggle('on', game.state === 'paused'); bp.classList.toggle('gone', !canPause()); // keeps its place, so nothing moves
   document.getElementById('pauseIcon').innerHTML = game.state === 'paused' ? '<path fill="currentColor" d="M8 5.5v13l10.5-6.5z"/>' : '<path d="M9 6v12M15 6v12" stroke-width="3"/>';
   syncSettings(); syncZone();
+  document.getElementById('ver').classList.toggle('on', game.state === 'title');
   if (game.state === 'paused') toastEl.classList.remove('on'); // it would cover the pause text
   if (game.state !== 'playing' && game.state !== 'ready') resetTouch();
   if (game.state === 'ready' && game.level === 0) maybeShowHint();
@@ -1176,7 +1160,6 @@ function updatePlayer(dt, canAct) {
   const l = keys.left || touch.left, r = keys.right || touch.right;
   const dir = (r ? 1 : 0) - (l ? 1 : 0);
   let vx = dir * 240;
-  if (!dir && ctl.mode === 'tilt' && ctl.tiltOk && isTouch()) vx = tiltAxis() * 270;
   let nx = p.x + vx * dt;
   if (touch.dx) { // drag: follow the finger's relative movement, capped so a flick can't teleport
     const cap = 240 * 2.6 * dt, step = clamp(touch.dx, -cap, cap);
@@ -1490,7 +1473,7 @@ applyMode(ctl.mode); resize(); syncButtons();
 requestAnimationFrame(frame);
 
 // test / debug hook (read-only use recommended)
-window.Splitsky = { diffPills, Snd, SFX, Music, TRACKS, FORM, LOOP, SECTION, drawBall, getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, screenTilt, tiltAxis };
+window.Splitsky = { diffPills, Snd, SFX, Music, TRACKS, FORM, LOOP, SECTION, drawBall, getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, BUILD, checkUpdate };
 })();
 </script>
 </body>

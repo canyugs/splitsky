@@ -1,9 +1,9 @@
 // Headless smoke test for Splitsky. Run: npm test   (env CHROME_PATH overrides the browser binary)
-// SUITE=desktop, SUITE=mobile, SUITE=home, SUITE=audio or SUITE=music runs one independent part, so they can run at the same time.
+// SUITE=desktop, SUITE=mobile, SUITE=home, SUITE=audio, SUITE=music or SUITE=version runs one independent part, so they can run at the same time.
 const puppeteer = require('puppeteer-core');
 const path = require('path');
 const fs = require('fs');
-const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
+const URL = process.env.GAME_URL || 'file://' + path.resolve(__dirname, '..', 'index.html'); // GAME_URL tests the online copy
 const OUT = process.env.SCREENSHOT_DIR || path.resolve(__dirname, '..', 'screenshots');
 fs.mkdirSync(OUT, { recursive: true });
 function findChrome() {
@@ -416,21 +416,23 @@ async function audioSuite(browser) {
 }
 
 // ---- toolbar, help panel and title screen, on any layout
-const BAR = ['bHelp', 'bMute', 'bSet', 'bPause'];
+const BAR = ['bPause', 'bSet', 'bMute', 'bHelp'];
 const barState = p => p.evaluate(async BAR => {
   for (let i = 0; i < 4; i++) await new Promise(r => requestAnimationFrame(r));
   const cv = document.getElementById('cv').getBoundingClientRect(), B = BAR.map(id => { const e = document.getElementById(id), r = e.getBoundingClientRect(); return { id, x: r.left, y: r.top, w: r.width, h: r.height, on: getComputedStyle(e).visibility === 'visible', label: e.getAttribute('aria-label'), text: e.textContent.trim() }; });
   return { state: Splitsky.game.state, vis: B.filter(b => b.on).map(b => b.id).join(), pos: B.map(b => Math.round(b.x) + ':' + Math.round(b.y)).join(' '), silent: Splitsky.Snd.silent(),
     ok: B.every((b, i) => b.w >= 44 && b.h >= 44 && b.label && !b.text && b.x >= 0 && b.y >= 0 && b.x + b.w <= innerWidth + 0.5 && b.y + b.h <= innerHeight + 0.5 && (b.x >= cv.right || b.y >= cv.bottom)
-      && (!i || b.x > B[i - 1].x || b.y > B[i - 1].y)) && Math.abs(B[3].x - B[2].x) + Math.abs(B[3].y - B[2].y) < 60,
+      && (!i || Math.abs(b.x - B[i - 1].x) + Math.abs(b.y - B[i - 1].y) < 60)),
+    // a row ends at the right edge of the game, a column starts at its top; the pause slot is at the free end
+    lined: B[0].y === B[3].y ? Math.abs(B[3].x + B[3].w - cv.right) < 1 && B.every((b, i) => !i || b.x > B[i - 1].x) : Math.abs(B[3].y - cv.top) < 1 && B.every((b, i) => !i || b.y < B[i - 1].y),
     open: ['help', 'settings'].filter(id => document.getElementById(id).classList.contains('open')).join() };
 }, BAR);
 async function toolbarChecks(p, name, tap, shot) {
   const set = st => p.evaluate(st => { if (st === 'title') return Splitsky.setState('title'); Splitsky.loadLevel(0, false); Splitsky.setState('playing'); Splitsky.game.freezeT = 1e9; Splitsky.game.player.invuln = 999; }, st);
   await set('title'); const home = await barState(p);
   await set('playing'); const play = await barState(p);
-  check(name + ': toolbar is ? / sound / settings / pause, 44 px, outside the game', home.ok && play.ok && play.vis === BAR.join(), JSON.stringify(play));
-  check(name + ': pause is hidden on the title screen and nothing moves', home.vis === 'bHelp,bMute,bSet' && home.pos === play.pos, home.vis + ' | ' + home.pos + ' | ' + play.pos);
+  check(name + ': toolbar is pause / settings / sound / ?, 44 px, outside the game', home.ok && play.ok && play.vis === BAR.join(), JSON.stringify(play));
+  check(name + ': pause is hidden on the title screen and nothing moves', home.vis === 'bSet,bMute,bHelp' && home.lined && home.pos === play.pos, home.vis + ' | ' + home.pos + ' | ' + play.pos);
   const res = [];
   for (const st of ['title', 'playing']) for (const [btn, id, close] of [['#bHelp', 'help', '#hClose'], ['#bSet', 'settings', '#sClose']]) for (const how of ['button', 'outside', 'Escape']) {
     await set(st); await barState(p); await tap(btn); const a = await barState(p);
@@ -476,12 +478,107 @@ async function toolbarChecks(p, name, tap, shot) {
     res.bad = [...new Set(res.bad)]; return res;
   });
   check(name + ': title screen has no overlaps, balls stay clear of text and buttons', t.bad.length === 0, t.bad.join(' | '));
+  const ver = await p.evaluate(async () => { // the version sits in the floor strip on the title screen and is gone in the game
+    const cv = document.getElementById('cv').getBoundingClientRect(), e = document.getElementById('ver'), r = document.getElementById('verTxt').getBoundingClientRect(), shown = [];
+    for (const st of ['title', 'ready', 'playing', 'paused', 'gameover', 'title']) { if (st === 'ready') Splitsky.loadLevel(0, false); Splitsky.setState(st); for (let i = 0; i < 3; i++) await new Promise(q => requestAnimationFrame(q)); shown.push(e.offsetParent ? 1 : 0); }
+    return { shown: shown.join(''), top: (r.top - cv.top) / cv.height * 500, in: r.left > cv.left && r.bottom <= cv.bottom, px: parseFloat(getComputedStyle(e).fontSize), text: e.innerText.trim() };
+  });
+  check(name + ': version is readable in the corner of the title screen only', ver.shown === '100001' && ver.top >= 469 && ver.in && ver.px >= 12 && /^(v\d+\.\d+\.\d+|開發版)$/.test(ver.text), JSON.stringify(ver));
   check(name + ': title screen shows only name, difficulty, start and best', t.texts.length === 8 && t.texts.some(s => s.includes('開始')) && t.texts.some(s => s.includes('最高分')), t.texts.join(' / '));
+}
+
+// ---- version number and update notice. The local part serves real builds with GitHub's 10 minute browser cache.
+async function versionSuite(browser) {
+  const http = require('http'), os = require('os'), { execFileSync, spawnSync } = require('child_process'), { build } = require('../scripts/build.js');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'splitsky-')), site = n => path.join(tmp, n);
+  const root = path.resolve(__dirname, '..'), ctx = () => (browser.createBrowserContext || browser.createIncognitoBrowserContext).call(browser);
+  const phone = { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+  const see = p => p.evaluate(() => { const b = document.getElementById('verNew'), r = b.getBoundingClientRect(), cv = document.getElementById('cv').getBoundingClientRect(); return { ver: document.getElementById('verTxt').textContent, note: b.offsetParent ? b.textContent : '', about: document.getElementById('about').textContent, inside: r.right <= cv.right && r.bottom <= cv.bottom + 1, state: Splitsky.game.state, url: location.pathname + location.search }; });
+
+  if (process.env.GAME_URL) { // online copy: its label must match its own version.json
+    const c = await ctx(), p = await c.newPage(); await p.setViewport(phone);
+    await p.goto(URL); await sleep(800);
+    const info = await p.evaluate(() => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json())), s = await see(p);
+    check('online: version, commit and time agree with version.json', s.ver === 'v' + info.version && s.about.includes(info.version) && s.about.includes(info.commit) && s.about.includes('台灣時間'), JSON.stringify([s, info]));
+    check('online: no update notice on the newest version', s.note === '', s.note);
+    await p.setRequestInterception(true);
+    p.on('request', q => q.url().includes('version.json') ? q.respond({ contentType: 'application/json', body: '{"version":"99.0.0"}' }) : q.continue());
+    await p.reload(); await sleep(800);
+    check('online: a newer version is announced', (await see(p)).note === '有新版本，點一下更新');
+    await p.tap('#verNew'); await sleep(1500); const f = await see(p);
+    check('online: a tap keeps the page when the new version is not there', f.state === 'title' && f.note.includes('稍後') && f.ver === s.ver, JSON.stringify(f));
+    await c.close(); return;
+  }
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+  const info = build(site('now'), { commit: 'abcdef0123456789', time: '2026-12-26T17:05:09Z' });
+  build(site('next'), { version: '99.10.0', commit: '1234567aaaa', time: '2026-12-27T00:00:00Z' });
+  const plain = f => fs.readFileSync(f, 'utf8').replace(/const BUILD = .*;/, '');
+  check('build only adds version, commit and time to index.html', info.version === pkg && info.commit === 'abcdef0' && plain(site('now/index.html')) === plain(path.join(root, 'index.html')) && JSON.stringify(info) === fs.readFileSync(site('now/version.json'), 'utf8').trim(), JSON.stringify(info));
+
+  let cur = 'now', json = 'ok', log = [];
+  const srv = http.createServer((q, a) => {
+    const f = q.url.split('?')[0] === '/game/version.json' ? 'version.json' : 'index.html'; log.push(f);
+    if (f === 'version.json' && json !== 'ok') { if (json === 'drop') return q.socket.destroy(); a.writeHead(json === '404' ? 404 : 200); return a.end('<html>'); }
+    a.writeHead(200, { 'Content-Type': f === 'index.html' ? 'text/html; charset=utf-8' : 'application/json', 'Cache-Control': 'max-age=600' });
+    a.end(fs.readFileSync(path.join(site(cur), f)));
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${srv.address().port}/game/`, c = await ctx(), p = await c.newPage(), err = [];
+  p.on('pageerror', e => err.push(e.message)); await p.setViewport(phone);
+  const back = async () => { await p.evaluate(() => { for (const h of [true, false]) { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); } }); await sleep(250); };
+  await p.goto(url); await sleep(400);
+  const s0 = await see(p);
+  check('version on the title screen; version, commit and Taiwan time in the settings', s0.ver === 'v' + pkg && s0.about === `v${pkg}・abcdef0・2026-12-27 01:05（台灣時間）`, JSON.stringify(s0));
+  check('same version online: no notice', s0.note === '' && log.includes('version.json'));
+  await p.evaluate(() => { localStorage.setItem('splitsky.best.normal', '777'); localStorage.setItem('splitsky.ctl', '"dragtap"'); });
+  await p.tap('#bSet'); await sleep(200); await p.screenshot({ path: OUT + '/mobile-settings-version.png' }); await p.tap('#sClose');
+  const quietRes = [];
+  for (json of ['drop', '404', 'html']) { await back(); const s = await see(p); quietRes.push(s.note + s.state); }
+  await p.setOfflineMode(true); await back(); quietRes.push((s => s.note + s.state)(await see(p))); await p.setOfflineMode(false);
+  check('failed or offline version checks are silent', quietRes.join() === 'title,title,title,title' && !err.length, quietRes.join() + err.join());
+  json = 'ok'; cur = 'next';
+  // in a game: nothing is asked and nothing is shown
+  await p.evaluate(() => { Splitsky.startGame(); Splitsky.setState('playing'); Splitsky.game.player.invuln = 999; }); await sleep(100); log = [];
+  await back(); const g = await see(p);
+  check('no check and no notice during a game', log.length === 0 && g.note === '' && g.state === 'paused', JSON.stringify([log, g]));
+  await p.evaluate(() => Splitsky.setState('title')); await back(); await sleep(200);
+  const n = await see(p);
+  check('back on the title screen a newer version is announced', n.note === '有新版本，點一下更新' && n.inside && n.ver === 'v' + pkg, JSON.stringify(n));
+  await p.screenshot({ path: OUT + '/mobile-update.png' });
+  log = []; await sleep(1200);
+  check('nothing reloads by itself', log.length === 0 && (await see(p)).ver === 'v' + pkg, log.join());
+  await p.setOfflineMode(true); await p.tap('#verNew'); await sleep(300); const off = await see(p); await p.setOfflineMode(false);
+  check('update while offline keeps the page and can be tried again', off.note.includes('稍後') && off.ver === 'v' + pkg && off.state === 'title', JSON.stringify(off));
+  log = []; await p.tap('#verNew'); await sleep(1500);
+  const u = await see(p), pages = log.filter(f => f === 'index.html').length;
+  check('one tap loads the new version once, past the browser cache, and the notice is gone', u.ver === 'v99.10.0' && u.note === '' && u.url === '/game/' && pages === 2, JSON.stringify([u, log]));
+  check('saved data survives the update', await p.evaluate(() => Splitsky.game.best === 777 && Splitsky.ctl.mode === 'dragtap'));
+  await p.goto('about:blank'); await p.goto(url); await sleep(400);
+  check('opening the game again still gives the new version', (await see(p)).ver === 'v99.10.0');
+  cur = 'now'; await back();
+  check('an older version online is not offered', (await see(p)).note === '' && !err.length, err.join());
+  await c.close();
+  for (const [name, w, h] of [['320x568', 320, 568], ['568x320', 568, 320], ['1280x800', 1280, 800]]) { // the notice fits everywhere
+    cur = 'now'; const c2 = await ctx(), q = await c2.newPage(); await q.setViewport({ width: w, height: h, isMobile: w < 900, hasTouch: w < 900 });
+    await q.goto(url); await sleep(200); cur = 'next'; await q.evaluate(() => Splitsky.checkUpdate()); const s = await see(q);
+    check('update notice fits ' + name, s.note !== '' && s.inside, JSON.stringify(s)); await c2.close();
+  }
+  srv.close();
+
+  // the CI rule, on a throwaway repository
+  const repo = site('repo'), git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd: repo, stdio: 'pipe' });
+  fs.mkdirSync(repo); git('init', '-q');
+  const commit = (v, html, lock = v) => { for (const [f, t] of [['package.json', `{"version":"${v}"}`], ['package-lock.json', `{"version":"${lock}"}`], ['index.html', html]]) fs.writeFileSync(path.join(repo, f), t); git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', 'x'); return spawnSync('node', [path.join(root, 'scripts/check-version.js'), repo]).status; };
+  const rule = [commit('1.9.0', 'a'), commit('1.9.0', 'b'), commit('1.9.0', 'b'), commit('1.10.0', 'c'), commit('1.10.0', 'c'), commit('1.9.9', 'd'), commit('1.11.0', 'd', '1.10.0'), commit('1.11.0', 'd')];
+  check('version rule: a changed game needs a higher version, and a later commit cannot hide it', rule.join() === '0,1,1,0,0,1,1,0', rule.join());
+  fs.rmSync(tmp, { recursive: true, force: true });
 }
 
 (async () => {
   const browser = await puppeteer.launch({ executablePath: findChrome(), headless: 'new', args: ['--autoplay-policy=no-user-gesture-required', '--no-sandbox'] });
   const suite = process.env.SUITE || 'all';
+  if (suite === 'all' || suite === 'version') await versionSuite(browser);
   if (suite === 'all' || suite === 'desktop') {
   const page = await browser.newPage();
   const errors = [];
@@ -789,7 +886,7 @@ async function toolbarChecks(p, name, tap, shot) {
   const inside = (r, L) => r.x >= 0 && r.y >= 0 && r.x + r.w <= L.vw + 0.5 && r.y + r.h <= L.vh + 0.5;
   const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   const checkLayout = (name, L) => {
-    check(name + ': no fixed move/fire buttons, only the four toolbar buttons outside the game', L.touch && !L.oldPads && inside(L.bPause, L) && !overlap(L.bPause, L.cv) && inside(L.bHelp, L) && !overlap(L.bHelp, L.cv) && L.visBtns.join() === 'bHelp,bMute,bSet,bPause', 'visible=' + L.visBtns.join(',') + ' pause=' + JSON.stringify(L.bPause));
+    check(name + ': no fixed move/fire buttons, only the four toolbar buttons outside the game', L.touch && !L.oldPads && inside(L.bPause, L) && !overlap(L.bPause, L.cv) && inside(L.bHelp, L) && !overlap(L.bHelp, L.cv) && L.visBtns.join() === 'bPause,bSet,bMute,bHelp', 'visible=' + L.visBtns.join(',') + ' pause=' + JSON.stringify(L.bPause));
     check(name + ': canvas fits the viewport', inside(L.cv, L), JSON.stringify(L.cv));
   };
   const cdp = await m.target().createCDPSession();
@@ -907,50 +1004,25 @@ async function toolbarChecks(p, name, tap, shot) {
   await m.touchscreen.tap(195, zy); await sleep(120);
   check('drag+tap: a quick single tap also fires', await shots() === 1);
 
-  // ----- mode 3: tilt + tap -----
-  check('tilt math: portrait gamma 20 -> right 20°', Math.abs(await G(() => Splitsky.screenTilt(0, 20, 0)) - 20) < 0.5);
-  check('tilt math: landscape (90°) beta 15 -> right 15°', Math.abs(await G(() => Splitsky.screenTilt(15, -60, 90)) - 15) < 0.5);
-  check('tilt math: landscape (270°) beta 15 -> left 15°', Math.abs(await G(() => Splitsky.screenTilt(15, 60, 270)) + 15) < 0.5);
-  check('tilt math: upside down gamma 20 -> left', await G(() => Splitsky.screenTilt(0, 20, 180)) < -19);
-  check('tilt math: phone held upright still reads side tilt', await G(() => Splitsky.screenTilt(80, 30, 0)) > 3);
-  // unsupported (no sensor events) -> falls back to drag with a message
-  await tapEl('#bPause'); await tapEl('#bSet');
-  await tapEl('#settings [data-mode=tilt]');
-  await sleep(1800);
-  check('tilt without sensor data falls back to drag with a message', await G(() => Splitsky.ctl.mode === 'drag' && /不支援/.test(document.getElementById('setMsg').textContent)));
-  // iOS-style permission denied -> fallback
-  await G(() => { DeviceOrientationEvent.requestPermission = () => Promise.resolve('denied'); });
-  await tapEl('#settings [data-mode=tilt]'); await sleep(200);
-  check('tilt permission denied falls back to drag with a message', await G(() => Splitsky.ctl.mode === 'drag' && /權限/.test(document.getElementById('setMsg').textContent)));
-  // iOS-style permission granted, with sensor data
-  await G(() => {
-    window.__permAsked = 0;
-    DeviceOrientationEvent.requestPermission = () => { window.__permAsked++; return Promise.resolve('granted'); };
-    window.__tiltIv = setInterval(() => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: window.__beta || 0, gamma: window.__gamma || 0 })), 50);
-  });
-  await tapEl('#settings [data-mode=tilt]'); await sleep(400);
-  check('tilt permission requested on tap and enabled', await G(() => window.__permAsked === 1 && Splitsky.ctl.mode === 'tilt' && Splitsky.ctl.tiltOk));
-  await tapEl('#sClose'); await m.touchscreen.tap(195, zy); await sleep(150);
-  check('resumed after enabling tilt', await G(() => Splitsky.game.state) === 'playing');
-  await quiet(); await countShots();
-  const tiltMove = async (gamma, ms) => { await G(g => { window.__gamma = g; }, gamma); await sleep(120); const a = await G(() => Splitsky.game.player.x); await sleep(ms); return (await G(() => Splitsky.game.player.x)) - a; };
-  const dz = await tiltMove(2, 300);
-  const right = await tiltMove(20, 400);
-  const half = await tiltMove(11.5, 400);
-  await G(() => { Splitsky.game.player.x = Splitsky.getW() / 2; });
-  const left = await tiltMove(-25, 400);
-  await G(() => { window.__gamma = 0; });
-  check('tilt: inside the dead zone the robot stays', Math.abs(dz) < 1, 'dx=' + dz.toFixed(1));
-  check('tilt right moves right, left moves left', right > 60 && left < -60, `right=${right | 0} left=${left | 0}`);
-  check('tilt: smaller angle moves slower (analog)', half > 10 && half < right * 0.75, `half=${half | 0} full=${right | 0}`);
-  check('tilt: no firing without a tap', await shots() === 0);
-  await m.touchscreen.tap(195, zy); await sleep(120);
-  check('tilt: tap fires', await shots() === 1);
-  await sleep(200);
-  await G(() => clearInterval(window.__tiltIv));
   // settings persist across reloads
   await m.reload(); await sleep(500);
-  check('touch mode persists after reload', await G(() => Splitsky.ctl.mode === 'tilt' && !Splitsky.ctl.tiltOk));
+  check('touch mode persists after reload', await G(() => Splitsky.ctl.mode === 'dragtap'));
+  // ----- a player who had the removed tilt mode gets drag + auto fire, everything else is kept -----
+  const old = { 'splitsky.ctl': '"tilt"', 'splitsky.tiltSens': '1.75', 'splitsky.hint.tilt': 'true', 'splitsky.used.tilt': 'true', 'splitsky.dragSens': '2', 'splitsky.best.hard': '4321', 'splitsky.diff': '"hard"', 'splitsky.music': 'false', 'splitsky.used.drag': 'true' };
+  await G(o => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); }, old);
+  await m.reload(); await sleep(500);
+  const now = await G(() => ({ ...localStorage })), want = { ...old, 'splitsky.ctl': '"drag"' };
+  for (const k of ['splitsky.tiltSens', 'splitsky.hint.tilt', 'splitsky.used.tilt']) delete want[k];
+  check('saved tilt mode becomes drag + auto fire, other saved data is untouched', JSON.stringify(Object.entries(now).sort()) === JSON.stringify(Object.entries(want).sort()) && await G(() => Splitsky.ctl.mode === 'drag' && Splitsky.ctl.dragSens === 2 && Splitsky.game.best === 4321), JSON.stringify(now));
+  await m.touchscreen.tap(195, zy); await sleep(1900);
+  await quiet(); await countShots();
+  mx0 = await G(() => Splitsky.game.player.x);
+  await swipe(100, 190, zy, 8, true); await sleep(400);
+  check('former tilt player can move and fire', await G(() => Splitsky.game.player.x) > mx0 + 60 && await shots() >= 1, `x ${mx0 | 0}->${await G(() => Splitsky.game.player.x) | 0} shots=${await shots()}`);
+  await touchAt('touchEnd', []);
+  const src = await G(async () => { const t = [...document.scripts].map(e => e.textContent).join() + document.body.innerHTML; return { left: t.split('\n').filter(l => /tilt|傾斜|deviceorientation|DeviceOrientationEvent|requestPermission/i.test(l)).map(l => l.trim()), modes: [...document.querySelectorAll('#settings .mode')].map(b => b.dataset.mode).join() }; });
+  check('two touch modes, no trace of tilt but the clean-up of old saves', src.modes === 'drag,dragtap' && src.left.every(l => l.startsWith("for (const k of ['tiltSens'")), JSON.stringify(src));
+  await G(() => { Splitsky.setDifficulty('normal'); });
   await G(() => { Splitsky.applyMode('drag'); Splitsky.startGame(); });
   await sleep(1800);
   await G(() => { Splitsky.game.player.invuln = 999; });
