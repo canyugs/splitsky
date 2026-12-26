@@ -2,7 +2,7 @@
   "name": "splitsky",
   "version": "1.0.0",
   "private": true,
-  "description": "SPLITSKY - an original balloon-splitting arcade game in a single HTML file (Canvas + vanilla JS).",
+  "description": "SPLITSKY - an original ball-splitting arcade game in a single HTML file (Canvas + vanilla JS).",
   "license": "MIT",
   "scripts": {
     "lint": "node tests/lint.js",

@@ -1,15 +1,15 @@
-# SPLITSKY 裂空氣球
+# SPLITSKY 裂空球
 
-An original balloon-splitting arcade game built with HTML5 Canvas and vanilla JavaScript, in a single `index.html` with no dependencies. It plays on desktop (keyboard) and mobile (touch, portrait or landscape).
+An original ball-splitting arcade game built with HTML5 Canvas and vanilla JavaScript, in a single `index.html` with no dependencies. It plays on desktop (keyboard) and mobile (touch, portrait or landscape).
 
 **Play:** https://canyugs.github.io/splitsky/
 
 ## How to play
 
-Pilot a small robot along the ground and fire a beam straight up. A hit splits a balloon into two smaller ones that fly apart. The smallest size pops for good. Clear every balloon before the timer runs out, and don't let one touch you.
+Pilot a small robot along the ground and fire a beam straight up. A hit splits a ball into two smaller ones that fly apart. The smallest size pops for good. Clear every ball before the timer runs out, and don't let one touch you.
 
-- 4 balloon sizes. Smaller balloons bounce lower and score more (50 / 80 / 120 / 200).
-- 10 levels with rising difficulty and platforms that block shots and bounce balloons. From level 5 on, new balloons drop in from both walls at intervals, and the level only clears once every wave has arrived and been popped.
+- 4 ball sizes. Smaller balls bounce lower and score more (50 / 80 / 120 / 200).
+- 10 levels with rising difficulty and platforms that block shots and bounce balls. From level 5 on, new balls drop in from both walls at intervals, and the level only clears once every wave has arrived and been popped.
 - Lives, a short invincibility after a hit, a tight per-level timer, and a time bonus on clear.
 - Power-ups (12% drop chance on Normal): rapid fire, double shot, shield, time stop, and a rare extra life.
 - Three difficulties, chosen on the title screen. Each keeps its own high score.
@@ -20,7 +20,7 @@ Pilot a small robot along the ground and fire a beam straight up. A hit splits a
 | | Normal | Hard | Hell |
 | --- | --- | --- | --- |
 | Lives (max) | 3 (5) | 3 (4) | 1 (1) |
-| Balloon speed | ×1.0 | ×1.15 | ×1.3 |
+| Ball speed | ×1.0 | ×1.15 | ×1.3 |
 | Level timer | 100% | 85% | 75% |
 | Power-up drop chance | 12% | 9% | 7% |
 | Extra life item | rare | rare | none |

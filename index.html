@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
-<title>Splitsky 裂空氣球</title>
+<title>Splitsky 裂空球</title>
 <link rel="icon" href="data:,">
 <style>
   html,body{margin:0;height:100%;background:#0d1122;color:#e8ecff;
@@ -130,10 +130,10 @@ const DIFFS = {
 const DIFF_KEYS = ['normal', 'hard', 'hell'];
 const SHIELD_INVULN = 0.9;
 const BCOL = [ // per size: [base, light, dark]
-  ['#5fd4b4', '#b6f5e2', '#2c8f78'],
-  ['#ffc94d', '#fff0b8', '#c08a12'],
-  ['#ff8f5e', '#ffd2b8', '#c4512a'],
-  ['#ff5c86', '#ffc2d2', '#b8284f'],
+  ['#6fe39a', '#e2ffe9', '#2b9c5c'], // green
+  ['#ffd23f', '#fff6cf', '#c98f0c'], // yellow
+  ['#4fb4ff', '#d9f0ff', '#1f72c4'], // blue
+  ['#ff6170', '#ffdcdc', '#bf2743'], // red
 ];
 const ITEM = {
   rapid:  { col: '#ffc94d', name: '連射', w: 26 },
@@ -148,7 +148,7 @@ const THEMES = [ // background gradient [top, bottom, accent]
   ['#231a3a', '#4b3a6e', '#e3d3ff'], ['#1a1f33', '#3f3550', '#ffe1a8'], ['#0f2433', '#274a5c', '#b6f5e2'],
   ['#25122e', '#5b2443', '#ffb3c6'],
 ];
-// balls: [size, x, dir]; plats: [x, y, w, h]; waves: pairs of new balloons dropping from both side walls
+// balls: [size, x, dir]; plats: [x, y, w, h]; waves: pairs of new balls dropping from both side walls
 // { first: seconds until the first wave, every: seconds between waves, size, n: number of waves }
 const LEVELS = [
   { name: '晨光', time: 45,  balls: [[2, 200, 1], [1, 600, -1]], plats: [] },
@@ -215,7 +215,12 @@ const Snd = {
   },
   shoot() { this.tone(880, 0.08, 'square', 0.06, 1500); },
   bolt() { this.tone(1300, 0.05, 'square', 0.04, 1900); },
-  pop(s) { this.noise(0.18, 0.35, 900 + (3 - s) * 500); this.tone(500 + (3 - s) * 180, 0.12, 'triangle', 0.15, 160); },
+  pop(s) { // solid "tok" plus two quick bounces for a split, or a rising blip when the smallest ball vanishes
+    const f = 240 + (3 - s) * 90;
+    this.tone(f * 1.5, 0.09, 'sine', 0.34, f * 0.7);
+    if (s > 0) { this.tone(f * 1.9, 0.07, 'sine', 0.2, f * 1.1, 0.06); this.tone(f * 2.3, 0.06, 'sine', 0.14, f * 1.4, 0.12); }
+    else this.tone(620, 0.14, 'sine', 0.2, 1500, 0.04);
+  },
   hit() { this.tone(320, 0.45, 'sawtooth', 0.15, 60); this.noise(0.3, 0.2, 300); },
   shieldHit() { this.tone(700, 0.25, 'triangle', 0.18, 250); },
   item() { [660, 880, 1100].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.14, null, i * 0.06)); },
@@ -321,7 +326,8 @@ function newPlayer() {
 }
 function makeBall(s, x, dir, y) {
   const S = SIZES[s];
-  return { s, x, y: y !== undefined ? y : CEIL + S.r + 30, vx: dir * S.vx, vy: 0, wob: Math.random() * 6 };
+  return { s, x, y: y !== undefined ? y : CEIL + S.r + 30, vx: dir * S.vx, vy: 0,
+    rot: Math.random() * 6, hitT: 1, hitA: 0 }; // visual only: roll angle, time since last impact, impact normal angle
 }
 function loadLevel(i, keepPlayer) {
   const L = LEVELS[i];
@@ -367,7 +373,7 @@ function spawnWave() {
   game.balls.push(makeBall(s, r + 4, 1, CEIL + r + 4), makeBall(s, W - r - 4, -1, CEIL + r + 4));
   game.wavesLeft--;
   game.waveT = game.waves.every * D().wave;
-  popText(W / 2, CEIL + 40, '新氣球來襲！', '#ff9fb6');
+  popText(W / 2, CEIL + 40, '新球來襲！', '#ff9fb6');
   Snd.tick();
 }
 
@@ -637,6 +643,8 @@ function circleRect(cx, cy, r, x, y, w, h) {
   const dx = cx - px, dy = cy - py;
   return dx * dx + dy * dy < r * r;
 }
+// remember an impact for the squash drawing; (nx, ny) points from the surface to the ball
+function markHit(b, nx, ny) { b.hitT = 0; b.hitA = Math.atan2(ny, nx); }
 function collideBallPlat(b, p) {
   const r = SIZES[b.s].r;
   const px = clamp(b.x, p.x, p.x + p.w), py = clamp(b.y, p.y, p.y + p.h);
@@ -654,6 +662,7 @@ function collideBallPlat(b, p) {
     const d = Math.sqrt(d2); nx = dx / d; ny = dy / d;
     b.x = px + nx * r; b.y = py + ny * r;
   }
+  markHit(b, nx, ny);
   if (Math.abs(ny) >= Math.abs(nx)) {
     if (ny < 0) b.vy = -bounceV(b.s); else b.vy = Math.abs(b.vy) * 0.9 + 20;
   } else {
@@ -663,10 +672,11 @@ function collideBallPlat(b, p) {
 function stepBall(b, dt, plats) {
   const r = SIZES[b.s].r;
   b.vy += G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
-  if (b.x - r < 0) { b.x = r; b.vx = Math.abs(b.vx); }
-  if (b.x + r > W) { b.x = W - r; b.vx = -Math.abs(b.vx); }
-  if (b.y + r > FLOOR) { b.y = FLOOR - r; b.vy = -bounceV(b.s); }
-  if (b.y - r < CEIL) { b.y = CEIL + r; b.vy = Math.abs(b.vy); }
+  b.rot += b.vx * dt / r;
+  if (b.x - r < 0) { b.x = r; b.vx = Math.abs(b.vx); markHit(b, 1, 0); }
+  if (b.x + r > W) { b.x = W - r; b.vx = -Math.abs(b.vx); markHit(b, -1, 0); }
+  if (b.y + r > FLOOR) { b.y = FLOOR - r; b.vy = -bounceV(b.s); markHit(b, 0, -1); }
+  if (b.y - r < CEIL) { b.y = CEIL + r; b.vy = Math.abs(b.vy); markHit(b, 0, 1); }
   for (const p of plats) collideBallPlat(b, p);
 }
 
@@ -698,7 +708,8 @@ function popBall(i) {
   const S = SIZES[b.s];
   game.score += S.pts;
   popText(b.x, b.y - S.r, '+' + S.pts, BCOL[b.s][1]);
-  burst(b.x, b.y, BCOL[b.s][0], 10 + b.s * 5, 160 + b.s * 40);
+  burst(b.x, b.y, BCOL[b.s][0], 6 + b.s * 2, 140 + b.s * 30);
+  if (b.s === 0) game.parts.push({ disc: true, x: b.x, y: b.y, r: S.r, life: 0.16, max: 0.16, col: BCOL[0][1] }); // smallest: shrinks away
   game.parts.push({ ring: true, x: b.x, y: b.y, r: S.r, life: 0.3, max: 0.3, col: BCOL[b.s][1] });
   Snd.pop(b.s);
   if (b.s > 0) {
@@ -706,6 +717,7 @@ function popBall(i) {
     for (const d of [-1, 1]) {
       const c = makeBall(ns, clamp(b.x + d * nr * 0.6, nr, W - nr), d, clamp(b.y, CEIL + nr, FLOOR - nr));
       c.vy = -Math.max(230, bounceV(ns) * 0.72);
+      markHit(c, d, 0); // the halves push off each other
       game.balls.push(c);
     }
   }
@@ -819,7 +831,7 @@ function update(dt) {
       if (game.waveT <= 0) spawnWave();
     }
   }
-  for (const b of game.balls) b.wob += dt * 3;
+  for (const b of game.balls) b.hitT += dt;
 
   // player vs balls (slightly forgiving hitbox)
   const hx = p.x - p.w / 2 + 6, hy = FLOOR - p.h + 8, hw = p.w - 12, hh = p.h - 8;
@@ -875,7 +887,7 @@ function updateFx(dt) {
   for (let i = game.parts.length - 1; i >= 0; i--) {
     const q = game.parts[i];
     q.life -= dt;
-    if (!q.ring) { q.vy += 400 * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
+    if (!q.ring && !q.disc) { q.vy += 400 * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
     if (q.life <= 0) game.parts.splice(i, 1);
   }
   for (let i = game.texts.length - 1; i >= 0; i--) {
@@ -886,7 +898,7 @@ function updateFx(dt) {
 function updateDemo(dt) {
   if (!game.demo.length) game.demo = [makeBall(3, 160, 1, 200), makeBall(2, 560, -1, 160), makeBall(1, 680, 1, 300), makeBall(0, 300, -1, 380)];
   for (let k = 0; k < 2; k++) for (const b of game.demo) stepBall(b, dt / 2, []);
-  for (const b of game.demo) b.wob += dt * 3;
+  for (const b of game.demo) b.hitT += dt;
 }
 
 // ---------- drawing ----------
@@ -896,24 +908,41 @@ function rr(x, y, w, h, r) {
 }
 function drawBall(b, frozen) {
   const S = SIZES[b.s], r = S.r, [base, light, dark] = BCOL[b.s];
-  const sq = 1 + Math.sin(b.wob) * 0.025;
   // floor shadow
   const hgt = clamp((FLOOR - b.y) / 320, 0, 1);
   ctx.fillStyle = `rgba(0,0,0,${0.25 * (1 - hgt * 0.7)})`;
   ctx.beginPath(); ctx.ellipse(b.x, FLOOR + 3, r * (1 - hgt * 0.5), 3.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.save(); ctx.translate(b.x, b.y); ctx.scale(sq, 2 - sq);
-  // knot
-  ctx.fillStyle = dark;
-  ctx.beginPath(); ctx.moveTo(-r * 0.14, r * 0.96); ctx.lineTo(r * 0.14, r * 0.96); ctx.lineTo(0, r * 0.84); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-r * 0.18, r * 1.12); ctx.lineTo(r * 0.18, r * 1.12); ctx.lineTo(0, r * 0.92); ctx.closePath(); ctx.fill();
-  const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r * 1.05);
-  g.addColorStop(0, light); g.addColorStop(0.45, base); g.addColorStop(1, dark);
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.beginPath(); ctx.ellipse(-r * 0.38, -r * 0.42, r * 0.22, r * 0.12, -0.7, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.translate(b.x, b.y);
+  // impact squash: drawing only, a short damped wobble along the contact normal
+  const k = b.hitT < 0.4 ? Math.exp(-b.hitT * 11) * Math.cos(b.hitT * 26) * 0.16 : 0;
+  if (k) {
+    ctx.rotate(b.hitA);
+    ctx.translate(-r * Math.max(k, 0), 0); // keep the squashed side on the surface
+    ctx.scale(1 - k, 1 + k * 0.6);
+    ctx.rotate(-b.hitA);
+  }
+  // body: a perfect circle whose radius is the collision radius
+  ctx.fillStyle = base; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.clip();
+  // painted band, rolls with the ball
+  ctx.save(); ctx.rotate(b.rot);
+  ctx.strokeStyle = light; ctx.lineWidth = r * 0.34;
+  ctx.beginPath(); ctx.arc(0, -r * 1.5, r * 1.62, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  // fixed light from the upper left: soft shade on the lower right
+  const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.5, -r * 0.3, -r * 0.35, r * 1.5);
+  g.addColorStop(0, dark + '00'); g.addColorStop(1, dark + 'e6');
+  ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r * 2);
+  ctx.restore();
+  // rim, drawn inside the radius so the outline never exceeds the hit area
+  const lw = Math.max(1.2, r * 0.06);
+  ctx.strokeStyle = light; ctx.globalAlpha = 0.7; ctx.lineWidth = lw;
+  ctx.beginPath(); ctx.arc(0, 0, r - lw / 2, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = 1;
   if (frozen) {
     ctx.fillStyle = 'rgba(190,220,255,0.35)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(230,245,255,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.strokeStyle = 'rgba(230,245,255,0.9)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0, 0, r - 0.75, 0, Math.PI * 2); ctx.stroke();
   }
   ctx.restore();
 }
@@ -1037,8 +1066,8 @@ function drawTitle(t) {
   lg.addColorStop(0, '#5fd4b4'); lg.addColorStop(0.35, '#ffc94d'); lg.addColorStop(0.65, '#ff8f5e'); lg.addColorStop(1, '#ff5c86');
   ctx.font = '900 76px system-ui,-apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = lg; ctx.fillText('SPLITSKY', W / 2, y0);
-  txt('裂 空 氣 球', W / 2, y0 + 58, 22, '#e8ecff', 'center', 600);
-  txt('擊破氣球，它會一分為二 — 打到最小才會消失', W / 2, 262, 15, '#b8c0e6', 'center', 500);
+  txt('裂 空 球', W / 2, y0 + 58, 22, '#e8ecff', 'center', 600);
+  txt('擊中球，它會一分為二 — 打到最小才會消失', W / 2, 262, 15, '#b8c0e6', 'center', 500);
   // item legend
   const types = Object.keys(ITEM), step = W < 700 ? 100 : 120, sx = W / 2 - (types.length - 1) * step / 2;
   types.forEach((ty, i) => { drawItemIcon(ty, sx + i * step, 296, 22); txt(ITEM[ty].name, sx + i * step, 320, 12, '#b8c0e6', 'center', 600); });
@@ -1084,7 +1113,10 @@ function draw(t) {
     if (q.ring) {
       ctx.strokeStyle = q.col; ctx.globalAlpha = a; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(q.x, q.y, q.r * (1.6 - a * 0.6), 0, Math.PI * 2); ctx.stroke();
-    } else { ctx.globalAlpha = a; ctx.fillStyle = q.col; ctx.fillRect(q.x - q.sz / 2, q.y - q.sz / 2, q.sz, q.sz); }
+    } else { // round sparks and the shrinking disc
+      ctx.globalAlpha = q.disc ? 1 : a; ctx.fillStyle = q.col;
+      ctx.beginPath(); ctx.arc(q.x, q.y, q.disc ? q.r * a : q.sz / 2, 0, Math.PI * 2); ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
   for (const tx of game.texts) { ctx.globalAlpha = clamp(tx.life / 0.5, 0, 1); txt(tx.txt, tx.x, tx.y, 14, tx.col, 'center', 800); }
@@ -1145,7 +1177,7 @@ applyMode(ctl.mode); resize(); syncButtons();
 requestAnimationFrame(frame);
 
 // test / debug hook (read-only use recommended)
-window.Splitsky = { getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, screenTilt, tiltAxis };
+window.Splitsky = { drawBall, getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, screenTilt, tiltAxis };
 })();
 </script>
 </body>
