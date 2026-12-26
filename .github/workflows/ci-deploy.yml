@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [desktop, home, mobile, audio, music, version]
+        suite: [desktop, home, mobile, audio, music, version, rogue, roguesim]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

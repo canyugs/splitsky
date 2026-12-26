@@ -84,6 +84,8 @@
   #help header h2{margin:0}
   #help h3{margin:12px 0 6px;font-size:14px;color:#7cc7ff}
   #help p{margin:0;font-size:14px;line-height:1.6}
+  #help p.more{margin-top:4px}
+  #help p.more b{color:#ffc94d}
   #help ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
   #help li{display:flex;align-items:center;gap:10px;font-size:14px;line-height:1.4}
   #help li canvas{width:24px;height:24px;flex:none;border-radius:0;box-shadow:none}
@@ -129,11 +131,13 @@
   <div class="panel">
     <header><h2>怎麼玩</h2><button class="btn small" id="hClose" aria-label="關閉說明" title="關閉（Esc）"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <p>打中球會一分為二，打到最小才會消失。時間內清光所有球就過關，別被球碰到。</p>
+    <p class="more"><b>強化闖關</b>：連闖 6 間，每清一間選一個強化，命用完就重來。</p>
+    <p class="more"><b>閃避</b>（強化闖關才有）：<span class="tch">手指往上快滑</span><span class="dsk">按 Shift 或 ↓</span>，翻滾時不會受傷。</p>
     <div class="cols">
       <div><h3>道具</h3><ul id="helpItems"></ul></div>
       <div><h3>操作</h3>
         <p class="tch" id="helpTouch"></p>
-        <div class="keys dsk"><span><kbd>←</kbd> <kbd>→</kbd></span><span>移動（或 A、D），首頁選難度</span><span><kbd>空白</kbd></span><span>射擊（或 ↑）</span><span><kbd>P</kbd></span><span>暫停（或 Esc）</span><span><kbd>M</kbd></span><span>全部靜音／恢復</span><span><kbd>F</kbd></span><span>全螢幕</span><span><kbd>Enter</kbd></span><span>開始、繼續</span></div>
+        <div class="keys dsk"><span><kbd>←</kbd> <kbd>→</kbd></span><span>移動（或 A、D），首頁選難度</span><span><kbd>↓</kbd></span><span>首頁換玩法</span><span><kbd>空白</kbd></span><span>射擊（或 ↑）</span><span><kbd>P</kbd></span><span>暫停（或 Esc）</span><span><kbd>M</kbd></span><span>全部靜音／恢復</span><span><kbd>F</kbd></span><span>全螢幕</span><span><kbd>Enter</kbd></span><span>開始、繼續</span></div>
       </div>
     </div>
   </div>
@@ -289,6 +293,16 @@ const SFX = {
   freezeTick: { pri: 0, gap: 0.2, max: 1, len: 0.04, fn: (k, hi) => tone(k, hi ? 2200 : 1800, 0.035, 'sine', 0.08) },
   freezeSoon: { pri: 1, gap: 0.2, max: 1, len: 0.4, fn: k => seq(k, [1568, 1568, 1568], 0.14, 0.08, 'sine', 0.2) },
   freezeEnd:  { pri: 1, gap: 0.2, max: 1, len: 0.35, fn: k => { tone(k, 420, 0.32, 'sine', 0.24, 1680); noise(k, 0.3, 0.1, 900, 4000); } },
+  // roguelike mode
+  dodge:      { pri: 1, gap: 0.05, max: 1, len: 0.26, fn: k => { noise(k, 0.24, 0.3, 700, 3200); tone(k, 300, 0.2, 'sine', 0.16, 760); } },
+  dodgeReady: { pri: 0, gap: 0.2, max: 1, len: 0.1, fn: k => tone(k, 988, 0.1, 'sine', 0.12, 1319) },
+  zap:        { pri: 1, gap: 0.05, max: 2, len: 0.14, fn: k => { tone(k, 1700, 0.13, 'sawtooth', 0.09, 420); noise(k, 0.08, 0.16, 4200, 1800); } },
+  blast:      { pri: 1, gap: 0.06, max: 2, len: 0.28, fn: k => { tone(k, 150, 0.27, 'sine', 0.36, 48); noise(k, 0.2, 0.26, 1100, 200); } },
+  wall:       { pri: 1, gap: 0.06, max: 2, len: 0.3, fn: k => { tone(k, 523, 0.28, 'triangle', 0.1, 784); tone(k, 1047, 0.24, 'sine', 0.06, 1568, 0.03); } },
+  heavy:      { pri: 1, gap: 0.06, max: 1, len: 0.3, fn: k => { tone(k, 196, 0.28, 'triangle', 0.36, 65); tone(k, 784, 0.1, 'square', 0.07, 392); } },
+  slow:       { pri: 1, gap: 0.3, max: 1, len: 0.4, fn: k => tone(k, 880, 0.4, 'triangle', 0.16, 330) },
+  offer:      { pri: 1, gap: 0.2, max: 1, len: 0.5, fn: k => seq(k, [440, 587, 880], 0.09, 0.26, 'sine', 0.2) },
+  pick:       { pri: 1, gap: 0.1, max: 1, len: 0.4, fn: k => { seq(k, [587, 784, 1175], 0.07, 0.2, 'triangle', 0.2); tone(k, 1760, 0.3, 'sine', 0.08, null, 0.16); } },
   // interface
   ui:      { pri: 1, gap: 0.03, max: 2, len: 0.06, fn: k => tone(k, 740, 0.06, 'sine', 0.13) },
   step:    { pri: 1, gap: 0.03, max: 2, len: 0.04, fn: k => tone(k, 1200, 0.04, 'sine', 0.12) },
@@ -502,6 +516,7 @@ function setWorldWidth(nw) {
   for (const p of game.plats) { p.x *= k; p.w *= k; }
   for (const o of [...game.items, ...game.shots, ...game.parts, ...game.texts]) o.x *= k;
   if (game.player) game.player.x = clamp(game.player.x * k, 17, W - 17);
+  if (game.run) for (const o of [...game.run.trails, ...game.run.fx, ...game.run.queue]) for (const c of ['x', 'x0', 'x1']) if (o[c] !== undefined) o[c] *= k;
   if (bgTheme >= 0) buildBg(bgTheme);
 }
 function resize() {
@@ -570,15 +585,17 @@ function buildBg(ti) {
 
 // ---------- game state ----------
 const game = {
-  state: 'title', // title | ready | playing | paused | clear | timeup | gameover | victory
+  state: 'title', // title | ready | playing | paused | clear | timeup | gameover | victory | choose (picking an upgrade)
   level: 0, score: 0, lives: 3, best: 0,
   diff: DIFFS[store.get('splitsky.diff', 'normal')] ? store.get('splitsky.diff', 'normal') : 'normal',
   time: 0, timeMax: 0, stateT: 0, bonus: 0, freezeT: 0, shake: 0, newBest: false,
   balls: [], shots: [], items: [], parts: [], texts: [], plats: [],
   player: null, demo: [],
+  mode: store.get('splitsky.mode', 'classic') === 'rogue' ? 'rogue' : 'classic', run: null, // run: the current roguelike run, null in classic
 };
 function newPlayer() {
-  return { x: W / 2, w: 30, h: 38, vx: 0, face: 1, cd: 0, invuln: 0, weapon: 'normal', weaponT: 0, shield: false, walk: 0 };
+  return { x: W / 2, w: 30, h: 38, vx: 0, face: 1, cd: 0, invuln: 0, weapon: 'normal', weaponT: 0, shield: false, walk: 0,
+    dodgeT: 0, dodgeCd: 0, rollT: 0, boostT: 0, dodgeDir: 1 }; // roguelike only: safe time, cooldown, time left in the roll
 }
 function makeBall(s, x, dir, y) {
   const S = SIZES[s];
@@ -586,7 +603,7 @@ function makeBall(s, x, dir, y) {
     rot: Math.random() * 6, hitT: 1, hitA: 0 }; // visual only: roll angle, time since last impact, impact normal angle
 }
 function loadLevel(i, keepPlayer) {
-  const L = LEVELS[i];
+  const L = game.run ? makeRoom(game.run.seed, game.run.room) : LEVELS[i];
   game.level = i;
   const k = W / BASE_W;
   game.balls = L.balls.map(b => makeBall(b[0], b[1] * k, b[2]));
@@ -597,18 +614,20 @@ function loadLevel(i, keepPlayer) {
   game.player = newPlayer();
   if (keepPlayer && old) { game.player.shield = old.shield; }
   game.bonusMax = 0;
-  buildBg(i);
+  buildBg(game.run ? (game.run.seed + i) % THEMES.length : i);
+  if (game.run) enterRoom();
   setState('ready'); Snd.play('ready');
 }
 function setState(s) { game.state = s; game.stateT = 0; fireQueued = false; }
 function startGame() {
   Snd.init(); Snd.play('start');
   game.score = 0; game.lives = D().lives; game.newBest = false;
+  game.run = game.mode === 'rogue' ? newRun() : null;
   game.best = bestFor(game.diff);
   loadLevel(0, false);
 }
 function D() { return DIFFS[game.diff]; }
-function bestFor(k) { return store.get('splitsky.best.' + k, 0); }
+function bestFor(k) { return game.mode === 'rogue' ? (store.get('splitsky.rogue.best.' + k, null) || {}).score || 0 : store.get('splitsky.best.' + k, 0); }
 function setDifficulty(k) {
   if (!DIFFS[k]) return;
   game.diff = k; game.best = bestFor(k); store.set('splitsky.diff', k);
@@ -623,7 +642,9 @@ function saveBest(announce) {
   if (game.score <= game.best) return;
   // once per run, and only when an earlier record is beaten; the end screens play it too
   if (announce && !game.newBest && game.best > 0) Snd.play('best');
-  game.best = game.score; store.set('splitsky.best.' + game.diff, game.best);
+  game.best = game.score;
+  if (game.run) store.set('splitsky.rogue.best.' + game.diff, { score: game.best, room: game.run.room });
+  else store.set('splitsky.best.' + game.diff, game.best);
   game.newBest = true;
 }
 
@@ -636,7 +657,8 @@ function confirmAction() {
   const st = game.state;
   if (st === 'title') startGame();
   else if (st === 'clear' && game.stateT > 0.8) nextLevel();
-  else if ((st === 'gameover' || st === 'victory') && game.stateT > 1.0) { Snd.cut(); Snd.play('ui'); setState('title'); checkUpdate(); }
+  else if ((st === 'gameover' || st === 'victory') && game.stateT > 1.0) { if (game.run) startGame(); else goHome(); }
+  else if (st === 'choose') pickUpgrade(game.run.sel);
   else if (st === 'paused') togglePause();
 }
 const canPause = () => game.state === 'playing' || game.state === 'ready' || game.state === 'paused';
@@ -651,7 +673,7 @@ function toggleMute() { // M key and speaker button: everything off, or back to 
   if (quiet && !Snd.on && !Music.on) { Snd.setOn(true); Music.setOn(true); } // nothing to go back to: turn both on
   Snd.setMuted(!quiet); Snd.play('ui'); syncButtons();
 }
-const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'fire', ArrowUp: 'fire', KeyW: 'fire', KeyJ: 'fire', KeyZ: 'fire' };
+const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'fire', ArrowUp: 'fire', ShiftLeft: 'dodge', ShiftRight: 'dodge', ArrowDown: 'dodge', KeyS: 'dodge', KeyW: 'fire', KeyJ: 'fire', KeyZ: 'fire' };
 window.addEventListener('keydown', e => {
   const k = KEYMAP[e.code], panel = document.querySelector('.modal.open');
   if (e.code === 'Escape' && panel) { closePanel(); return; }
@@ -666,7 +688,15 @@ window.addEventListener('keydown', e => {
     if (k === 'left' || k === 'right') { cycleDifficulty(k === 'left' ? -1 : 1); return; }
     const n = { Digit1: 'normal', Digit2: 'hard', Digit3: 'hell' }[e.code];
     if (n) { setDifficulty(n); Snd.init(); Snd.play('ui'); return; }
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') { flipMode(); return; }
   }
+  if (game.state === 'choose') {
+    const n = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code], R = game.run, d = k === 'left' ? -1 : k === 'right' ? 1 : 0;
+    if (n !== undefined) { pickUpgrade(n); return; }
+    if (d) { R.sel = (R.sel + d + R.choices.length) % R.choices.length; Snd.play('ui'); return; }
+  }
+  if (e.code === 'Escape' && game.run && (game.state === 'gameover' || game.state === 'victory')) { goHome(); return; }
+  if (k === 'dodge') { dodge(keyDir()); return; }
   if (k === 'fire' && game.state === 'playing') fireQueued = true;
   if (e.code === 'KeyP' || e.code === 'Escape') { togglePause(); return; }
   if (e.code === 'Enter' || (k === 'fire' && game.state !== 'playing' && game.state !== 'ready')) confirmAction();
@@ -736,8 +766,12 @@ let movePtr = null;
 function resetTouch() { ptrs.clear(); movePtr = null; touch.fire = false; touch.dx = 0; }
 function updateTouchFire() {
   let f = false;
-  for (const P of ptrs.values()) if (ctl.mode === 'drag' || P.role === 'fire') f = true;
+  for (const P of ptrs.values()) if (ctl.mode === 'drag' || (P.role === 'fire' && !P.wait && !P.mute)) f = true;
   touch.fire = f;
+}
+// in the roguelike mode a tap waits a moment before it fires, so an upward flick does not also shoot
+function releaseTaps(now) {
+  for (const P of ptrs.values()) if (P.wait && now - P.wait >= (P.y0 - P.y > 8 ? 160 : 80)) { P.wait = 0; fireQueued = true; updateTouchFire(); }
 }
 const toastEl = document.getElementById('toast');
 let toastTimer = 0;
@@ -855,11 +889,19 @@ window.addEventListener('pageshow', e => { if (e.persisted) checkUpdate(); });
 checkUpdate();
 
 function menuTap(e) {
+  const r = cv.getBoundingClientRect();
+  const wx = (e.clientX - r.left) * W / r.width, wy = (e.clientY - r.top) * H / r.height;
   if (game.state === 'title') {
-    const r = cv.getBoundingClientRect();
-    const wx = (e.clientX - r.left) * W / r.width, wy = (e.clientY - r.top) * H / r.height;
     const hit = diffPills().find(p => wx >= p.x - 4 && wx <= p.x + p.w + 4 && wy >= p.y - 11 && wy <= p.y + p.h + 11);
     if (hit) { setDifficulty(hit.k); Snd.init(); Snd.play('ui'); return; }
+    const m = modePills().find(p => inRect(p, wx, wy, 7));
+    if (m) { setMode(m.k); Snd.init(); Snd.play('ui'); return; }
+  }
+  if (game.state === 'choose') { pickUpgrade(cardRects().findIndex(c => inRect(c, wx, wy, 4))); return; }
+  if (game.run && (game.state === 'gameover' || game.state === 'victory')) { // only the two buttons react
+    const b = game.stateT > 1 && endButtons().find(b => inRect(b, wx, wy, 6));
+    if (b) { if (b.k === 'again') confirmAction(); else goHome(); }
+    return;
   }
   confirmAction();
 }
@@ -872,10 +914,11 @@ appEl.addEventListener('pointerdown', e => {
   if (st !== 'playing' && st !== 'ready') { if (!e.target.closest('#tools')) menuTap(e); return; } // a near miss on the toolbar does nothing
   if (e.pointerType === 'mouse' && !isTouch()) return; // desktop plays with the keyboard only
   try { appEl.setPointerCapture(e.pointerId); } catch (_) {}
-  const P = { x: e.clientX, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: 0, role: 'fire' };
+  const P = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: 0, role: 'fire', path: [{ x: e.clientX, y: e.clientY, t: performance.now() }], flicked: 0, wait: 0, mute: false };
   if (movePtr === null) { P.role = 'move'; movePtr = e.pointerId; }
   ptrs.set(e.pointerId, P);
-  if ((ctl.mode === 'drag' || P.role === 'fire') && st === 'playing') fireQueued = true;
+  if (game.run && ctl.mode === 'dragtap' && P.role === 'fire') P.wait = P.t0; // may still become a flick, see releaseTaps
+  else if ((ctl.mode === 'drag' || P.role === 'fire') && st === 'playing') fireQueued = true;
   updateTouchFire();
 });
 appEl.addEventListener('pointermove', e => {
@@ -885,13 +928,15 @@ appEl.addEventListener('pointermove', e => {
     const r = cv.getBoundingClientRect();
     touch.dx += (e.clientX - P.x) * (W / r.width) * ctl.dragSens;
   }
-  P.x = e.clientX;
+  P.x = e.clientX; P.y = e.clientY;
+  if (game.run && game.state === 'playing') trackFlick(P, e.clientX, e.clientY, performance.now());
   P.moved = Math.max(P.moved, Math.abs(e.clientX - P.x0) + Math.abs(e.clientY - P.y0));
 });
 const ptrUp = e => {
   const P = ptrs.get(e.pointerId);
   if (!P) return;
   ptrs.delete(e.pointerId);
+  if (P.wait && e.type === 'pointerup' && game.state === 'playing') fireQueued = true;
   // drag + tap: a quick tap with the moving finger also fires, so one thumb is enough when needed
   if (ctl.mode === 'dragtap' && P.role === 'move' && e.type === 'pointerup' && P.moved < 12 && performance.now() - P.t0 < 250 && game.state === 'playing') fireQueued = true;
   if (movePtr === e.pointerId) {
@@ -958,12 +1003,12 @@ function collideBallPlat(b, p) {
     b.vx = nx > 0 ? Math.abs(b.vx) : -Math.abs(b.vx);
   }
 }
-function stepBall(b, dt, plats) {
+function stepBall(b, dt, plats, w = W) {
   const r = SIZES[b.s].r;
   b.vy += G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
   b.rot += b.vx * dt / r;
   if (b.x - r < 0) { b.x = r; b.vx = Math.abs(b.vx); bounced(b, 1, 0); }
-  if (b.x + r > W) { b.x = W - r; b.vx = -Math.abs(b.vx); bounced(b, -1, 0); }
+  if (b.x + r > w) { b.x = w - r; b.vx = -Math.abs(b.vx); bounced(b, -1, 0); }
   if (b.y + r > FLOOR) { b.y = FLOOR - r; b.vy = -bounceV(b.s); bounced(b, 0, -1); }
   if (b.y - r < CEIL) { b.y = CEIL + r; b.vy = Math.abs(b.vy); bounced(b, 0, 1); }
   for (const p of plats) collideBallPlat(b, p);
@@ -972,18 +1017,20 @@ function stepBall(b, dt, plats) {
 function fire() {
   const p = game.player;
   if (p.cd > 0) return false;
-  const max = p.weapon === 'rapid' ? 6 : p.weapon === 'double' ? 2 : 1;
-  if (game.shots.length >= max) { fireQueued = false; return false; }
+  const max = game.run ? maxBeams() : p.weapon === 'rapid' ? 6 : p.weapon === 'double' ? 2 : 1;
+  if ((game.run ? beamsUp() : game.shots.length) >= max) { fireQueued = false; return false; }
   if (p.weapon === 'rapid') {
     game.shots.push({ kind: 'bolt', x: p.x, top: FLOOR - p.h - 18, base: FLOOR - p.h, t: 0 });
     p.cd = 0.1; Snd.play('bolt');
   } else {
     game.shots.push({ kind: 'wire', x: p.x, top: FLOOR - p.h, base: FLOOR, t: 0 });
     p.cd = 0.16; Snd.play('shoot');
+    if (game.run) { const c = comboN(); Object.assign(game.shots[game.shots.length - 1], { pierce: has('pierce') ? upVal('pierce', 'n') : 0, wide: c * 2 + (slowed() ? 5 : 0), fast: 1 + c * 0.15, hit: false }); }
   }
 }
 
 function burst(x, y, col, n, spd) {
+  if (game.run && game.parts.length + n > MAX_PARTS) return;
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, v = rand(spd * 0.4, spd);
     game.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: rand(0.35, 0.7), max: 0.7, col, sz: rand(2, 4.5) });
@@ -991,30 +1038,33 @@ function burst(x, y, col, n, spd) {
 }
 function popText(x, y, txt, col) { game.texts.push({ x, y, txt, col: col || '#fff', life: 0.9 }); }
 
-function popBall(i) {
-  const b = game.balls[i];
+// drop: how many sizes smaller the halves are (always 1 in classic). Returns the halves.
+function popBall(i, drop = 1) {
+  const b = game.balls[i], kids = [], ns = b.s - drop;
   game.balls.splice(i, 1);
   const S = SIZES[b.s];
   game.score += S.pts;
   popText(b.x, b.y - S.r, '+' + S.pts, BCOL[b.s][1]);
   burst(b.x, b.y, BCOL[b.s][0], 6 + b.s * 2, 140 + b.s * 30);
-  if (b.s === 0) game.parts.push({ disc: true, x: b.x, y: b.y, r: S.r, life: 0.16, max: 0.16, col: BCOL[0][1] }); // smallest: shrinks away
-  game.parts.push({ ring: true, x: b.x, y: b.y, r: S.r, life: 0.3, max: 0.3, col: BCOL[b.s][1] });
+  const full = game.run && game.parts.length > MAX_PARTS - 2;
+  if (b.s === 0 && !full) game.parts.push({ disc: true, x: b.x, y: b.y, r: S.r, life: 0.16, max: 0.16, col: BCOL[0][1] }); // smallest: shrinks away
+  if (!full) game.parts.push({ ring: true, x: b.x, y: b.y, r: S.r, life: 0.3, max: 0.3, col: BCOL[b.s][1] });
   Snd.play('pop', b.s);
-  if (b.s > 0) {
-    const ns = b.s - 1, nr = SIZES[ns].r;
+  if (ns >= 0) {
+    const nr = SIZES[ns].r;
     for (const d of [-1, 1]) {
       const c = makeBall(ns, clamp(b.x + d * nr * 0.6, nr, W - nr), d, clamp(b.y, CEIL + nr, FLOOR - nr));
       c.vy = -Math.max(230, bounceV(ns) * 0.72);
       markHit(c, d, 0); // the halves push off each other
-      game.balls.push(c);
+      game.balls.push(c); kids.push(c);
     }
   }
-  if (Math.random() < D().drop) spawnItem(b.x, b.y);
+  if (Math.random() < D().drop * (game.run ? ROGUE_DROP : 1)) spawnItem(b.x, b.y);
+  return kids;
 }
 function spawnItem(x, y, type) {
   if (!type) {
-    const tbl = D().life ? ITEM_TABLE : ITEM_TABLE.filter(t => t !== 'life');
+    const all = game.run ? ROGUE_ITEMS : ITEM_TABLE, tbl = D().life ? all : all.filter(t => t !== 'life');
     type = tbl[(Math.random() * tbl.length) | 0];
   }
   game.items.push({ type, x: clamp(x, 14, W - 14), y, vy: -120, life: 8, landed: false });
@@ -1034,7 +1084,7 @@ function applyItem(it) {
 }
 function hurtPlayer() {
   const p = game.player;
-  if (p.invuln > 0) return;
+  if (p.invuln > 0 || p.dodgeT > 0) return;
   if (p.shield) {
     p.shield = false; p.invuln = SHIELD_INVULN; Snd.play('shieldHit');
     burst(p.x, FLOOR - p.h / 2, '#5fd4b4', 18, 200);
@@ -1046,52 +1096,14 @@ function hurtPlayer() {
   if (game.lives <= 0) { game.lives = 0; saveBest(); setState('gameover'); Snd.play('over'); }
 }
 function nextLevel() {
+  if (game.bonus > 0 && game.run) { game.score += game.bonus; game.bonus = 0; saveBest(); }
+  if (game.run && game.run.room < ROOMS) { openChoices(); return; }
   Snd.play('ui');
-  if (game.level + 1 >= LEVELS.length) { saveBest(); setState('victory'); Snd.play('win'); return; }
+  if (game.run || game.level + 1 >= LEVELS.length) { saveBest(); setState('victory'); Snd.play('win'); return; }
   loadLevel(game.level + 1, true);
 }
 
-function update(dt) {
-  game.stateT += dt;
-  if (game.shake > 0) game.shake = Math.max(0, game.shake - dt);
-  updateFx(dt);
-  const st = game.state;
-  if (st === 'title') { updateDemo(dt); return; }
-  if ((st === 'gameover' || st === 'victory') && game.newBest && game.stateT >= 1.4 && game.stateT - dt < 1.4) Snd.play('best');
-  if (st === 'paused' || st === 'gameover' || st === 'victory') return;
-  if (st === 'ready') { updatePlayer(dt, false); if (game.stateT > 1.6) { setState('playing'); Snd.play('go'); } return; }
-  if (st === 'clear') {
-    // tally bonus into score
-    if (game.bonus > 0 && game.stateT > 0.6) {
-      const step = Math.min(game.bonus, Math.ceil(dt * 600));
-      game.bonus -= step; game.score += step;
-      if (game.bonus > 0) Snd.play('tally', 1 - game.bonus / game.bonusMax);
-      else { Snd.play('tallyEnd'); saveBest(true); }
-    }
-    updatePlayer(dt, false);
-    if (game.stateT > 5) nextLevel();
-    return;
-  }
-  if (st === 'timeup') { if (game.stateT > 2) { if (game.lives <= 0) { saveBest(); setState('gameover'); Snd.play('over'); } else loadLevel(game.level, true); } return; }
-
-  // playing
-  const p = game.player;
-  updatePlayer(dt, true);
-  if (keys.fire || touch.fire || fireQueued) { if (fire() !== false) fireQueued = false; }
-
-  // timer
-  const before = game.time;
-  game.time -= dt;
-  if (game.time <= 10 && game.time > 0) { // last 10 seconds: one beat a second, then two, then four
-    const n = Math.ceil(game.time), beat = n > 5 ? 1 : n > 3 ? 0.5 : 0.25;
-    if (Math.ceil(game.time / beat) !== Math.ceil(before / beat)) Snd.play('count', n);
-  }
-  if (game.time <= 0) {
-    game.time = 0; game.lives--; game.shake = 0.3; Snd.play('timeup');
-    setState('timeup'); return;
-  }
-
-  // shots
+function stepShots(dt) {
   for (let i = game.shots.length - 1; i >= 0; i--) {
     const s = game.shots[i];
     s.t += dt;
@@ -1113,6 +1125,50 @@ function update(dt) {
     if (wall) Snd.play('block', wall);
     if (dead) { burst(s.x, s.top, '#ffffff', 3, 80); game.shots.splice(i, 1); }
   }
+}
+function update(dt) {
+  game.stateT += dt;
+  if (game.state === 'choose') return; // everything stands still
+  if (game.shake > 0) game.shake = Math.max(0, game.shake - dt);
+  updateFx(dt);
+  const st = game.state;
+  if (st === 'title') { updateDemo(dt); return; }
+  if ((st === 'gameover' || st === 'victory') && game.newBest && game.stateT >= 1.4 && game.stateT - dt < 1.4) Snd.play('best');
+  if (st === 'paused' || st === 'gameover' || st === 'victory') return;
+  if (st === 'ready') { updatePlayer(dt, false); if (game.stateT > 1.6) { setState('playing'); Snd.play('go'); } return; }
+  if (st === 'clear') {
+    // tally bonus into score
+    if (game.bonus > 0 && game.stateT > 0.6) {
+      const step = Math.min(game.bonus, Math.ceil(dt * 600));
+      game.bonus -= step; game.score += step;
+      if (game.bonus > 0) Snd.play('tally', 1 - game.bonus / game.bonusMax);
+      else { Snd.play('tallyEnd'); saveBest(true); }
+    }
+    updatePlayer(dt, false);
+    if (game.stateT > (game.run ? 2.4 : 5)) nextLevel();
+    return;
+  }
+  if (st === 'timeup') { if (game.stateT > 2) { if (game.lives <= 0) { saveBest(); setState('gameover'); Snd.play('over'); } else loadLevel(game.level, true); } return; }
+
+  // playing
+  const p = game.player;
+  updatePlayer(dt, true);
+  if (game.run) releaseTaps(performance.now());
+  if (keys.fire || touch.fire || fireQueued) { if (fire() !== false) fireQueued = false; }
+
+  // timer
+  const before = game.time, slow = game.run && game.run.slowT > 0 ? 0.45 : 1; // slow motion also slows the timer
+  game.time -= dt * slow;
+  if (game.time <= 10 && game.time > 0) { // last 10 seconds: one beat a second, then two, then four
+    const n = Math.ceil(game.time), beat = n > 5 ? 1 : n > 3 ? 0.5 : 0.25;
+    if (Math.ceil(game.time / beat) !== Math.ceil(before / beat)) Snd.play('count', n);
+  }
+  if (game.time <= 0) {
+    game.time = 0; game.lives--; game.shake = 0.3; Snd.play('timeup');
+    setState('timeup'); return;
+  }
+
+  if (game.run) { stepRunShots(dt); stepRun(dt); } else stepShots(dt);
 
   // balls
   if (game.freezeT > 0) {
@@ -1121,15 +1177,15 @@ function update(dt) {
     else if (was > 1 && f <= 1) Snd.play('freezeSoon');
     else if (f > 1 && Math.ceil(f * 2) !== Math.ceil(was * 2)) Snd.play('freezeTick', Math.ceil(f * 2) % 2 === 0);
   } else {
-    const sub = Math.ceil(3 * D().speed + 0.5), h = dt * D().speed / sub;
-    for (let k = 0; k < sub; k++) for (const b of game.balls) stepBall(b, h, game.plats);
+    const sub = Math.ceil(3 * D().speed + 0.5), h = dt * D().speed * slow / sub;
+    for (let k = 0; k < sub; k++) for (const b of game.balls) if (game.run) stepRunBall(b, h); else stepBall(b, h, game.plats);
   }
   for (const b of game.balls) b.hitT += dt;
 
   // player vs balls (slightly forgiving hitbox)
   const hx = p.x - p.w / 2 + 6, hy = FLOOR - p.h + 8, hw = p.w - 12, hh = p.h - 8;
   for (const b of game.balls) {
-    if (circleRect(b.x, b.y, SIZES[b.s].r * 0.92, hx, hy, hw, hh)) { hurtPlayer(); break; }
+    if (!(b.slowX > 0) && circleRect(b.x, b.y, SIZES[b.s].r * 0.92, hx, hy, hw, hh)) { hurtPlayer(); break; }
   }
   if (game.state !== 'playing') return;
 
@@ -1159,10 +1215,13 @@ function updatePlayer(dt, canAct) {
   const p = game.player;
   const l = keys.left || touch.left, r = keys.right || touch.right;
   const dir = (r ? 1 : 0) - (l ? 1 : 0);
-  let vx = dir * 240;
-  let nx = p.x + vx * dt;
+  const sp = 240 * (has('swift') ? upVal('swift', 'move') : 1);
+  let vx = dir * sp;
+  const roll = updateDodge(p, dt);
+  if (roll) vx = 0;
+  let nx = p.x + vx * dt + roll;
   if (touch.dx) { // drag: follow the finger's relative movement, capped so a flick can't teleport
-    const cap = 240 * 2.6 * dt, step = clamp(touch.dx, -cap, cap);
+    const cap = sp * 2.6 * dt, step = clamp(touch.dx, -cap, cap);
     touch.dx -= step; nx += step; if (dt > 0) vx += step / dt;
   }
   const lo = p.w / 2 + 2, hi = W - p.w / 2 - 2;
@@ -1180,6 +1239,7 @@ function updatePlayer(dt, canAct) {
   }
 }
 function updateFx(dt) {
+  if (game.run) { for (const f of game.run.fx) f.life -= dt; game.run.fx = game.run.fx.filter(f => f.life > 0); }
   for (let i = game.parts.length - 1; i >= 0; i--) {
     const q = game.parts[i];
     q.life -= dt;
@@ -1202,6 +1262,287 @@ function updateDemo(dt) {
   for (const b of game.demo) b.hitT += dt;
 }
 
+// ---------- roguelike mode: 6 seeded rooms, one upgrade after each ----------
+// Everything here only runs when game.run is set; the classic mode never has one.
+const ROOMS = 6;
+// balls: possible opening mixes (sizes), plats: how many platforms [min, max]
+const ROOM_TABLE = [
+  { balls: [[2, 2], [3], [2, 1, 1]], plats: [0, 1] },
+  { balls: [[3, 2], [2, 2, 2], [3, 1, 1]], plats: [1, 1] },
+  { balls: [[3, 2, 1], [3, 3], [2, 2, 2, 1]], plats: [1, 2] },
+  { balls: [[3, 3, 1], [3, 2, 2]], plats: [2, 2] },
+  { balls: [[3, 3, 2], [3, 2, 2, 1]], plats: [2, 3] },
+  { balls: [[3, 3, 3], [3, 3, 2, 1]], plats: [3, 3] },
+];
+const ROOM_TIME = [25, 1.25]; // seconds: base + per ball that has to be popped, before the difficulty factor
+const ROGUE_ITEMS = ['shield', 'shield', 'shield', 'freeze', 'freeze', 'life'], ROGUE_DROP = 0.6; // weapons come from upgrades, not from drops
+// The upgrades. lv: one text per level, so its length is the highest level. icon: strokes on a 24x24 grid.
+// Numbers used by an effect are in the same row, indexed by level - 1.
+const UPS = {
+  pierce: { name: '穿透光束', col: '#7ce8ff', lv: ['光束能穿過平台，也能多穿過 1 顆球', '光束能多穿過 3 顆球'], n: [1, 3], icon: 'M12 22V3M8 7l4-4 4 4M6 13h2M16 13h2M6 18h2M16 18h2' },
+  blast:  { name: '裂爆', col: '#ff9f6e', lv: ['球分裂時會爆炸，波及旁邊的球', '爆炸範圍變大'], r: [70, 100], icon: 'M12 2l2.2 6L20 5l-2.6 5.8L22 13l-5.8 1.6L17 21l-5-4-5 4 .8-6.4L2 13l4.6-2.2L4 5l5.800 3z' },
+  arc:    { name: '跳電', col: '#ffe15e', lv: ['每命中 2 次，電流會跳到附近的另一顆球', '每次命中都會跳電，也跳得更遠'], r: [150, 170], n: [2, 1], icon: 'M13 2L5 13h6l-1 9 9-12h-6z' },
+  wall:   { name: '光牆', col: '#a9b8ff', lv: ['光束打到頂後停成一道牆，撞上的球會破', '光牆停得更久'], t: [0.7, 1.3], icon: 'M8 3v18M16 3v18M12 6v3M12 12v3M12 18v2' },
+  slow:   { name: '慢動作', col: '#b9a8ff', lv: ['打破最小的球時全場變慢，這時多一道粗光束', '慢動作持續更久'], t: [0.9, 1.5], icon: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3.500 2' },
+  trail:  { name: '殘影', col: '#8df0c0', lv: ['閃避會留下殘影，碰到殘影的球會破', '殘影留得更久，能打破更多球'], t: [1.1, 1.8], n: [2, 3], icon: 'M17 5a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M17 12v8M10 8v9M4 10v5' },
+  combo:  { name: '連擊', col: '#ff8fb0', lv: ['連續命中時，光束越來越快、越來越粗', '加速更快，上限更高'], n: [5, 8], icon: 'M4 18l5-5 3 3 8-9M20 12V7h-5' },
+  heavy:  { name: '重擊', col: '#ff6170', lv: ['每第 4 次命中，球直接縮小兩級', '每第 3 次命中就會重擊'], n: [4, 3], icon: 'M6 4h12v7H6zM12 11v10M9 21h6' },
+  gather: { name: '聚攏', col: '#6fe39a', lv: ['分裂出的兩半聚在一起，變淡時碰到不會受傷'], icon: 'M2 12h6M5 9l3 3-3 3M22 12h-6M19 9l-3 3 3 3M12 10v4' },
+  twin:   { name: '雙管', col: '#7cc7ff', lv: ['場上可以多一道光束', '場上可以再多一道光束'], n: [1, 2], icon: 'M8 21V5M5 8l3-3 3 3M16 21V5M13 8l3-3 3 3' },
+  swift:  { name: '輕裝', col: '#ffc94d', lv: ['閃避更快準備好，閃避後 2 秒內多一道光束', '閃避幾乎隨時可用，跑得也更快'], move: [1.05, 1.12], cd: [0.65, 0.4], t: 2, icon: 'M4 6l6 6-6 6M12 6l6 6-6 6' },
+  guard:  { name: '護盾回充', col: '#5fd4b4', lv: ['每間開始時送一面護盾'], icon: 'M12 2l8 3.500c0 8-3 13-8 16.500c-5-3.500-8-8.500-8-16.500zM12 8v7M8.500 11.500h7' },
+};
+const UP_IDS = Object.keys(UPS);
+const upMax = id => UPS[id].lv.length;
+const has = id => game.run ? game.run.ups[id] || 0 : 0;
+const upVal = (id, key) => UPS[id][key][has(id) - 1];
+const DODGE = { roll: 0.28, speed: 620, safe: 0.36, cd: 1.6 };
+const CHAIN = { depth: 2, queue: 24, perFrame: 4, delay: 0.07, targets: 3, safe: 0.25 }; // limits for effects that trigger effects
+const MAX_PARTS = 200;
+
+function seeded(...n) { // small seeded generator: the same numbers always give the same sequence
+  let a = 0x9e3779b9;
+  for (const v of n) { a = Math.imul(a ^ v, 0x85ebca6b); a ^= a >>> 13; a = Math.imul(a, 0xc2b2ae35); a ^= a >>> 16; }
+  return () => {
+    a = a + 0x6d2b79f5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const popsOf = s => 2 ** (s + 1) - 1; // pops needed to get rid of a ball of size s
+// Rules for a room, checked at both world widths. Returns what is wrong, or '' when the room is fine.
+function roomFault(L) {
+  for (const w of [BASE_W, 600]) {
+    const k = w / BASE_W, plats = L.plats.map(p => ({ x: p[0] * k, y: p[1], w: p[2] * k, h: p[3] }));
+    for (let i = 0; i < plats.length; i++) {
+      const p = plats[i], right = w - p.x - p.w;
+      if ((p.x > 0.5 && p.x < 84) || (right > 0.5 && right < 84)) return 'gap to the side wall';
+      for (let j = 0; j < i; j++) { // the biggest ball (82 wide) fits between any two platforms
+        const q = plats[j], gx = Math.max(p.x - q.x - q.w, q.x - p.x - p.w), gy = Math.max(p.y - q.y - q.h, q.y - p.y - p.h);
+        if (gx < 84 && gy < 96) return 'platforms too close';
+      }
+    }
+    if (plats.reduce((a, p) => a + p.w, 0) > w * 0.5) return 'too much cover';
+    const balls = L.balls.map(([s, x, d]) => ({ s, x: x * k, y: CEIL + SIZES[s].r + 30, vx: d * SIZES[s].vx, vy: 0, rot: 0, hitT: 0 }));
+    for (const b of balls) {
+      const r = SIZES[b.s].r;
+      if (b.x < r || b.x > w - r) return 'ball outside';
+      if (plats.some(p => circleRect(b.x, b.y, r + 6, p.x, p.y, p.w, p.h))) return 'ball on a platform';
+      if (Math.abs(b.x - w / 2) < 110) return 'ball above the player';
+    }
+    // the first 1.5 seconds at the highest speed: nobody standing at the start may be hit
+    for (let t = 0; t < 1.5; t += 1 / 120) for (const b of balls) {
+      stepBall(b, 1.3 / 120, plats, w);
+      if (circleRect(b.x, b.y, SIZES[b.s].r + 14, w / 2 - 15, FLOOR - 38, 30, 38)) return 'unsafe start';
+    }
+    // no hiding place: the opening balls, every smaller size from there, and every size dropped on top of
+    // each platform must come out from above the platforms at least once every 6 seconds
+    const from = [];
+    for (const [s, x, d] of L.balls) for (let q = s; q >= 0; q--) from.push([q, x * k, CEIL + SIZES[s].r + 30, d]);
+    for (const p of plats) for (let q = 0; q < SIZES.length; q++) for (const d of [-1, 1]) from.push([q, clamp(p.x + p.w / 2, SIZES[q].r, w - SIZES[q].r), p.y - SIZES[q].r - 2, d]);
+    if (plats.length) for (const [q, x, y, d] of from) {
+      const b = { s: q, x, y, vx: d * SIZES[q].vx, vy: 0, rot: 0, hitT: 0 };
+      for (let i = 0, hid = 0; i < 1200; i++) {
+        stepBall(b, 1 / 60, plats, w);
+        hid = plats.some(p => b.x > p.x - 2 && b.x < p.x + p.w + 2 && p.y > b.y) ? hid + 1 : 0;
+        if (hid > 360) return 'ball can hide';
+      }
+    }
+  }
+  return '';
+}
+function makeRoom(seed, room) { // room 1..ROOMS, in 800-wide coordinates like LEVELS
+  const T = ROOM_TABLE[room - 1], rnd = seeded(seed, room), int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  const sizes = T.balls[int(0, T.balls.length - 1)];
+  const time = ROOM_TIME[0] + ROOM_TIME[1] * sizes.reduce((a, s) => a + popsOf(s), 0);
+  let n = int(T.plats[0], T.plats[1]);
+  for (let tries = 0; tries < 240; tries++) {
+    if (tries && tries % 80 === 0 && n) n--; // hard to place: one platform fewer
+    const flip = rnd() < 0.5 ? 1 : 0, plats = [];
+    const balls = sizes.map((s, i) => {
+      const left = (i + flip) % 2 === 0, r = SIZES[s].r, x = int(r + 24, 250);
+      return [s, left ? x : BASE_W - x, left ? -1 : 1];
+    });
+    for (let i = 0; i < n; i++) {
+      const w = int(6, 12) * 10, side = rnd();
+      plats.push([side < 0.2 ? 0 : side > 0.8 ? BASE_W - w : int(11, (BASE_W - 110 - w) / 10) * 10, int(16, 33) * 10, w, 14]);
+    }
+    const L = { name: '', time, balls, plats };
+    if (!roomFault(L)) return L;
+  }
+  return { name: '', time, plats: [], balls: sizes.map((s, i) => [s, i % 2 ? 640 + i * 20 : 160 - i * 20, i % 2 ? 1 : -1]) }; // always valid
+}
+function makeChoices(seed, room, ups) {
+  const rnd = seeded(seed, room, 77), left = UP_IDS.filter(id => (ups[id] || 0) < upMax(id)), out = [];
+  while (out.length < 3 && left.length) out.push(left.splice(Math.floor(rnd() * left.length), 1)[0]);
+  return out;
+}
+let urlSeed = /[?&]seed=(\d{1,9})(&|$)/.exec(location.search);
+urlSeed = urlSeed ? +urlSeed[1] : null;
+function newRun() {
+  const seed = urlSeed !== null ? urlSeed : Math.floor(Math.random() * 1e6);
+  urlSeed = null;
+  return { seed, room: 1, ups: {}, choices: null, sel: 0, streak: 0, hits: 0, slowT: 0, queue: [], trails: [], fx: [] };
+}
+function enterRoom() { // after loadLevel has set up the room
+  const R = game.run;
+  R.queue = []; R.trails = []; R.fx = []; R.slowT = 0; R.streak = 0;
+  if (has('guard')) game.player.shield = true;
+}
+function openChoices() {
+  const R = game.run;
+  R.choices = makeChoices(R.seed, R.room, R.ups); R.sel = 0;
+  game.parts = []; game.texts = []; setState('choose'); Snd.play('offer');
+}
+function pickUpgrade(i) {
+  const R = game.run;
+  if (game.state !== 'choose' || !R.choices[i] || game.stateT < 0.35) return; // no accidental pick from the last shot
+  R.ups[R.choices[i]] = has(R.choices[i]) + 1; R.choices = null; R.room++;
+  loadLevel(R.room - 1, true); Snd.play('pick');
+}
+function goHome() { Snd.cut(); Snd.play('ui'); game.run = null; setState('title'); checkUpdate(); }
+
+// --- dodge roll
+const dodgeCd = () => DODGE.cd * (has('swift') ? upVal('swift', 'cd') : 1);
+function dodge(dir) {
+  const p = game.player;
+  if (!game.run || game.state !== 'playing' || p.dodgeCd > 0) return false;
+  p.dodgeDir = dir || p.face; p.face = p.dodgeDir;
+  p.rollT = DODGE.roll; p.dodgeT = DODGE.safe; p.dodgeCd = dodgeCd(); touch.dx = 0;
+  if (has('trail')) game.run.trails.push({ x0: p.x, x1: p.x, t: upVal('trail', 't'), max: upVal('trail', 't'), n: upVal('trail', 'n'), open: true });
+  if (has('swift')) p.boostT = UPS.swift.t;
+  Snd.play('dodge');
+  return true;
+}
+const keyDir = () => (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+function updateDodge(p, dt) { // called by updatePlayer; returns the distance rolled in this step
+  if (p.dodgeT > 0) p.dodgeT -= dt;
+  if (p.boostT > 0) p.boostT -= dt;
+  if (p.dodgeCd > 0) { p.dodgeCd -= dt; if (p.dodgeCd <= 0) { p.dodgeCd = 0; Snd.play('dodgeReady'); } }
+  const tr = game.run && game.run.trails[game.run.trails.length - 1];
+  if (tr && tr.open) { tr.x0 = Math.min(tr.x0, p.x); tr.x1 = Math.max(tr.x1, p.x); if (!(p.rollT > 0)) tr.open = false; }
+  if (!(p.rollT > 0)) return 0;
+  const t = Math.min(dt, p.rollT); p.rollT -= dt; touch.dx = 0;
+  return p.dodgeDir * DODGE.speed * t;
+}
+// Upward flick: fast, clearly more up than sideways. One dodge per flick; the finger has to stop or come back down first.
+function trackFlick(P, x, y, now) {
+  P.path.push({ x, y, t: now });
+  while (P.path.length > 1 && now - P.path[0].t > 150) P.path.shift();
+  let best = null;
+  for (const a of P.path) { const up = a.y - y; if (!best || up > best.up) best = { up, dx: x - a.x, t: now - a.t }; }
+  if (P.flicked) { if (best.up < 8 && now - P.flicked > 120) P.flicked = 0; return; }
+  if (best.up < 38 || best.up < Math.abs(best.dx) * 1.7 || best.up / Math.max(best.t, 8) < 0.45) return;
+  P.flicked = now; P.wait = 0; P.path = [{ x, y, t: now }];
+  if (P.role === 'fire' && ctl.mode === 'dragtap') { P.mute = true; updateTouchFire(); }
+  const p = game.player, vx = p.vx;
+  dodge(Math.abs(best.dx) > 12 ? Math.sign(best.dx) : Math.abs(vx) > 30 ? Math.sign(vx) : p.face);
+}
+
+// --- hits and chain effects
+// src: 'beam' (a shot, also a wall), 'trail' or 'chain'. depth counts effects caused by effects.
+function hitBall(b, depth, src, shot) {
+  const R = game.run, i = game.balls.indexOf(b);
+  if (i < 0) return;
+  let drop = 1;
+  if (src === 'beam') R.hits++;
+  if (src === 'beam' && has('heavy') && R.hits % upVal('heavy', 'n') === 0) {
+    drop = 2; Snd.play('heavy'); addFx({ kind: 'blast', x: b.x, y: b.y, r: SIZES[b.s].r + 16, col: UPS.heavy.col }); popText(b.x, b.y - SIZES[b.s].r - 16, '重擊！', UPS.heavy.col);
+  }
+  const kids = popBall(i, drop);
+  for (const c of kids) { c.safe = CHAIN.safe; c.by = shot || b.by; if (has('gather')) { c.slowX = 1.5; c.vy *= 1.25; } }
+  if (!kids.length && has('slow')) { if (R.slowT <= 0) Snd.play('slow'); R.slowT = Math.max(R.slowT, upVal('slow', 't')); }
+  if (depth >= CHAIN.depth) return;
+  if (kids.length && has('blast')) chain({ kind: 'blast', x: b.x, y: b.y, depth: depth + 1 });
+  if (depth === 0 && has('arc') && (src !== 'beam' || R.hits % upVal('arc', 'n') === 0)) chain({ kind: 'arc', x: b.x, y: b.y, depth: depth + 1 });
+}
+function chain(e) { if (game.run.queue.length < CHAIN.queue) { e.t = CHAIN.delay; game.run.queue.push(e); } }
+function addFx(f) { const F = game.run.fx; if (F.length >= 40) F.shift(); f.life = f.max = 0.28; F.push(f); }
+function runChain(e) {
+  const open = game.balls.filter(b => !(b.safe > 0)).map(b => ({ b, d: Math.hypot(b.x - e.x, b.y - e.y) - SIZES[b.s].r })).sort((a, c) => a.d - c.d);
+  if (e.kind === 'blast') {
+    const r = upVal('blast', 'r');
+    addFx({ kind: 'blast', x: e.x, y: e.y, r, col: UPS.blast.col }); Snd.play('blast');
+    for (const o of open.slice(0, CHAIN.targets)) if (o.d < r) hitBall(o.b, e.depth, 'chain');
+  } else if (open.length && open[0].d < upVal('arc', 'r')) {
+    const b = open[0].b;
+    addFx({ kind: 'arc', x: e.x, y: e.y, x1: b.x, y1: b.y, col: UPS.arc.col }); Snd.play('zap');
+    hitBall(b, e.depth, 'chain');
+  }
+}
+const comboN = () => has('combo') ? Math.min(game.run.streak, upVal('combo', 'n')) : 0;
+const slowed = () => game.run.slowT > 0;
+const maxBeams = () => 1 + (has('twin') ? upVal('twin', 'n') : 0) + (slowed() ? 1 : 0) + (has('swift') && game.player.boostT > 0 ? 1 : 0);
+const beamsUp = () => game.shots.reduce((n, s) => n + (s.hold === undefined ? 1 : 0), 0); // a wall no longer blocks the next shot
+function touches(s, b) {
+  const r = SIZES[b.s].r + 2 + s.wide, dx = b.x - s.x, dy = b.y - clamp(b.y, s.top, s.base);
+  return b.by !== s && dx * dx + dy * dy < r * r; // the halves are safe from the beam that made them
+}
+function stepRunShots(dt) {
+  const R = game.run;
+  for (const s of game.shots.slice()) {
+    s.t += dt;
+    let dead = false, wall = null;
+    if (s.hold === undefined) {
+      const from = s.top;
+      s.top -= 780 * s.fast * dt;
+      if (s.top <= CEIL) { s.top = CEIL; wall = 'ceil'; }
+      if (!has('pierce')) for (const p of game.plats) if (s.x >= p.x && s.x <= p.x + p.w && from >= p.y + p.h && s.top <= p.y + p.h) { s.top = p.y + p.h; wall = 'plat'; }
+    } else { s.hold -= dt; dead = s.hold <= 0; }
+    if (!dead) for (const b of game.balls.slice()) {
+      if (!touches(s, b) || !game.balls.includes(b)) continue;
+      if (!s.hit) { s.hit = true; R.streak++; }
+      hitBall(b, 0, 'beam', s);
+      if (s.hold === undefined && s.pierce-- <= 0) { dead = true; break; }
+    }
+    if (wall && !dead) {
+      if (has('wall')) { s.hold = s.holdMax = upVal('wall', 't'); Snd.play('wall'); } else { dead = true; Snd.play('block', wall); }
+    }
+    if (dead) {
+      if (!s.hit) R.streak = 0;
+      if (s.hold === undefined) burst(s.x, s.top, '#ffffff', 3, 80);
+      game.shots.splice(game.shots.indexOf(s), 1);
+    }
+  }
+}
+function stepRun(dt) { // timers, waiting chain effects and afterimages
+  const R = game.run;
+  if (R.slowT > 0) R.slowT -= dt;
+  for (const b of game.balls) if (b.safe > 0) b.safe -= dt;
+  for (const e of R.queue) e.t -= dt;
+  for (let n = 0; n < CHAIN.perFrame && R.queue.length && R.queue[0].t <= 0; n++) runChain(R.queue.shift());
+  for (const tr of R.trails) {
+    tr.t -= dt;
+    for (const b of game.balls.slice()) if (tr.n > 0 && !(b.safe > 0) && circleRect(b.x, b.y, SIZES[b.s].r, tr.x0 - 12, FLOOR - 44, tr.x1 - tr.x0 + 24, 44)) { tr.n--; hitBall(b, 0, 'trail'); }
+  }
+  R.trails = R.trails.filter(tr => tr.t > 0 && tr.n > 0);
+}
+function stepRunBall(b, dt) {
+  if (!(b.slowX > 0)) return stepBall(b, dt, game.plats);
+  const v = Math.abs(b.vx); b.slowX -= dt; b.vx *= 0.35; // gathered halves drift apart slowly at first
+  stepBall(b, dt, game.plats); b.vx = Math.sign(b.vx) * v;
+}
+
+// --- layout of the mode selector, the cards and the buttons on the result screen
+const RUN_MODES = [['classic', '經典'], ['rogue', '強化闖關']];
+function modePills() {
+  const small = W < 700, w = small ? 178 : 150, h = small ? 48 : 40, y = small ? 234 : 240;
+  return RUN_MODES.map(([k, name], i) => ({ k, name, x: W / 2 + (i - 1) * w, y: y - h / 2, w, h }));
+}
+function cardRects() {
+  if (W < 700) return [0, 1, 2].map(i => ({ x: 24, y: 106 + i * 110, w: W - 48, h: 98 }));
+  return [0, 1, 2].map(i => ({ x: 34 + i * 249, y: 112, w: 234, h: 256 }));
+}
+const endButtons = () => [{ k: 'again', name: '再來一輪', x: W / 2 - 200, y: 392, w: 190, h: 50 }, { k: 'home', name: '回首頁', x: W / 2 + 10, y: 392, w: 190, h: 50 }];
+const inRect = (r, x, y, m = 0) => x >= r.x - m && x <= r.x + r.w + m && y >= r.y - m && y <= r.y + r.h + m;
+function setMode(m) {
+  if (!RUN_MODES.some(r => r[0] === m)) return;
+  game.mode = m; game.best = bestFor(game.diff); store.set('splitsky.mode', m);
+}
+const flipMode = () => { setMode(game.mode === 'rogue' ? 'classic' : 'rogue'); Snd.init(); Snd.play('ui'); };
+if (urlSeed !== null) { game.mode = 'rogue'; game.best = bestFor(game.diff); }
+
 // ---------- drawing ----------
 function rr(x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
@@ -1214,6 +1555,8 @@ function drawBall(b, frozen) {
   ctx.fillStyle = `rgba(0,0,0,${0.25 * (1 - hgt * 0.7)})`;
   ctx.beginPath(); ctx.ellipse(b.x, FLOOR + 3, r * (1 - hgt * 0.5), 3.5, 0, 0, Math.PI * 2); ctx.fill();
   ctx.save(); ctx.translate(b.x, b.y);
+  const see = b.slowX > 0 ? 0.4 + 0.6 * clamp(1 - b.slowX / 0.3, 0, 1) : 1; // gathered halves are faint while harmless
+  ctx.globalAlpha = see;
   // impact squash: drawing only, a short damped wobble along the contact normal
   const k = b.hitT < 0.4 ? Math.exp(-b.hitT * 11) * Math.cos(b.hitT * 26) * 0.16 : 0;
   if (k) {
@@ -1237,9 +1580,9 @@ function drawBall(b, frozen) {
   ctx.restore();
   // rim, drawn inside the radius so the outline never exceeds the hit area
   const lw = Math.max(1.2, r * 0.06);
-  ctx.strokeStyle = light; ctx.globalAlpha = 0.7; ctx.lineWidth = lw;
+  ctx.strokeStyle = light; ctx.globalAlpha = 0.7 * see; ctx.lineWidth = lw;
   ctx.beginPath(); ctx.arc(0, 0, r - lw / 2, 0, Math.PI * 2); ctx.stroke();
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = see;
   if (frozen) {
     ctx.fillStyle = 'rgba(190,220,255,0.35)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(230,245,255,0.9)'; ctx.lineWidth = 1.5;
@@ -1252,6 +1595,8 @@ function drawPlayer(p, t) {
   const x = p.x, bottom = FLOOR, top = FLOOR - p.h;
   ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, FLOOR + 3, 16, 4, 0, 0, Math.PI * 2); ctx.fill();
   // legs
+  ctx.save();
+  if (p.rollT > 0) { ctx.translate(x, FLOOR - 17); ctx.rotate(p.dodgeDir * (1 - p.rollT / DODGE.roll) * Math.PI * 2); ctx.translate(-x, 17 - FLOOR); }
   const sw = Math.sin(p.walk * 6) * (p.vx ? 4 : 0);
   ctx.strokeStyle = '#c9cfee'; ctx.lineWidth = 5; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(x - 6, bottom - 10); ctx.lineTo(x - 6 + sw, bottom - 2);
@@ -1271,6 +1616,7 @@ function drawPlayer(p, t) {
   ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x, by - 6); ctx.stroke();
   const wc = p.weapon === 'rapid' ? ITEM.rapid.col : p.weapon === 'double' ? ITEM.double.col : '#ff5c86';
   ctx.fillStyle = wc; ctx.beginPath(); ctx.arc(x, by - 7, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
   if (p.shield) {
     ctx.strokeStyle = `rgba(95,212,180,${0.6 + Math.sin(t * 6) * 0.25})`; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(x, FLOOR - p.h / 2 - 2, 27, 0, Math.PI * 2); ctx.stroke();
@@ -1325,7 +1671,7 @@ function drawHUD() {
   if (game.lives > 6) txt('×' + game.lives, 22 + 6 * 20, 21, 13, '#ff9fb6', 'left');
   txt(String(game.score).padStart(6, '0'), W >= 700 ? 170 : 142, 21, 18, '#ffffff', 'left', 800);
   if (W >= 700) txt('最高 ' + Math.max(game.best, game.score), 250, 21, 12, '#9aa3c7', 'left', 600);
-  txt(`第 ${game.level + 1} 關 · ${LEVELS[game.level].name}`, W / 2, 21, 15, '#e8ecff');
+  txt(game.run ? `第 ${game.run.room} / ${ROOMS} 間` : `第 ${game.level + 1} 關 · ${LEVELS[game.level].name}`, W / 2, 21, 15, '#e8ecff');
   // timer bar
   const f = clamp(game.time / game.timeMax, 0, 1);
   const low = game.time <= 10;
@@ -1347,6 +1693,7 @@ function drawHUD() {
     if (p.shield) chip('shield', null);
   }
   if (game.freezeT > 0) chip('freeze', game.freezeT / 4);
+  if (game.run && !['choose', 'gameover', 'victory'].includes(game.state)) drawOwned(W - 10, CEIL + 18, W < 700 ? 22 : 18, W < 700 ? 34 : 29, true);
 }
 function panel(h) {
   ctx.fillStyle = 'rgba(8,10,24,0.55)'; ctx.fillRect(0, 0, W, H);
@@ -1360,12 +1707,19 @@ function drawTitle(t) {
   ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#20243f'; ctx.fillRect(0, FLOOR, W, H - FLOOR);
   for (const b of game.demo) drawBall(b, false);
-  const small = W < 700, y0 = 130 + Math.sin(t * 2) * 4, size = small ? 68 : 76; // portrait phones draw this at about 60%, so the text is larger
+  const small = W < 700, y0 = (small ? 118 : 126) + Math.sin(t * 2) * 4, size = small ? 68 : 76; // portrait phones draw this at about 60%, so the text is larger
   txt('SPLITSKY', W / 2 + 3, y0 + 4, size, 'rgba(0,0,0,0.35)', 'center', 900);
   const lg = ctx.createLinearGradient(W / 2 - 200, 0, W / 2 + 200, 0);
   lg.addColorStop(0, '#5fd4b4'); lg.addColorStop(0.35, '#ffc94d'); lg.addColorStop(0.65, '#ff8f5e'); lg.addColorStop(1, '#ff5c86');
   txt('SPLITSKY', W / 2, y0, size, lg, 'center', 900);
   txt('裂 空 球', W / 2, y0 + 58, small ? 26 : 22, '#e8ecff', 'center', 600);
+  const mp = modePills();
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; rr(mp[0].x, mp[0].y, mp[0].w * 2, mp[0].h, mp[0].h / 2); ctx.fill();
+  for (const p of mp) {
+    const sel = p.k === game.mode;
+    if (sel) { ctx.fillStyle = '#e8ecff'; rr(p.x, p.y, p.w, p.h, p.h / 2); ctx.fill(); }
+    txt(p.name, p.x + p.w / 2, p.y + p.h / 2 + 1, small ? 23 : 18, sel ? '#141830' : '#b8c0e6', 'center', 800);
+  }
   for (const p of diffPills()) {
     const d = DIFFS[p.k], sel = p.k === game.diff;
     ctx.fillStyle = sel ? d.col : 'rgba(255,255,255,0.08)'; rr(p.x, p.y, p.w, p.h, p.h / 2); ctx.fill();
@@ -1398,10 +1752,12 @@ function draw(t) {
     if (it.life < 2 && ((it.life * 8) | 0) % 2 === 0) continue;
     drawItemIcon(it.type, it.x, it.y + (it.landed ? Math.sin(t * 5 + it.x) * 1.5 : 0), 22);
   }
-  for (const s of game.shots) drawShot(s);
+  if (game.run) drawRunBack();
+  for (const s of game.shots) if (game.run) drawRunShot(s); else drawShot(s);
   const frozen = game.freezeT > 0;
   for (const b of game.balls) drawBall(b, frozen);
-  if (game.player && game.state !== 'gameover') drawPlayer(game.player, t);
+  if (game.player && game.state !== 'gameover' && game.state !== 'choose') drawPlayer(game.player, t);
+  if (game.run) { drawRunFx(); if (game.player && game.state !== 'gameover' && game.state !== 'choose') drawDodgeBar(game.player); }
   // particles
   for (const q of game.parts) {
     const a = clamp(q.life / q.max, 0, 1);
@@ -1416,6 +1772,7 @@ function draw(t) {
   ctx.globalAlpha = 1;
   for (const tx of game.texts) { ctx.globalAlpha = clamp(tx.life / 0.5, 0, 1); txt(tx.txt, tx.x, tx.y, 14, tx.col, 'center', 800); }
   ctx.globalAlpha = 1;
+  if (game.run && game.run.slowT > 0 && !frozen) { ctx.fillStyle = 'rgba(185,168,255,0.07)'; ctx.fillRect(0, CEIL, W, FLOOR - CEIL); }
   if (frozen) { ctx.fillStyle = `rgba(185,168,255,${0.06 + Math.sin(t * 8) * 0.03})`; ctx.fillRect(0, CEIL, W, FLOOR - CEIL); }
   ctx.restore();
   drawHUD();
@@ -1427,9 +1784,10 @@ function drawOverlay(t) {
   if (st === 'ready') {
     const a = clamp(Math.min(T / 0.25, (1.6 - T) / 0.3), 0, 1);
     ctx.globalAlpha = a;
-    txt(`第 ${game.level + 1} 關`, W / 2, H / 2 - 30, 44, '#ffffff', 'center', 900);
-    txt(LEVELS[game.level].name + (T > 1.0 ? '　開始！' : '　準備'), W / 2, H / 2 + 18, 20, '#ffc94d', 'center', 700);
+    txt(game.run ? `第 ${game.run.room} 間` : `第 ${game.level + 1} 關`, W / 2, H / 2 - 30, 44, '#ffffff', 'center', 900);
+    txt(game.run ? (T > 1.0 ? '開始！' : '準備') : LEVELS[game.level].name + (T > 1.0 ? '　開始！' : '　準備'), W / 2, H / 2 + 18, 20, '#ffc94d', 'center', 700);
     txt(D().name + '難度', W / 2, H / 2 + 50, 14, D().col, 'center', 700);
+    if (game.run && game.run.room === 1) txt(isTouch() ? '手指往上快滑＝閃避' : '按 Shift 閃避', W / 2, H / 2 + 84, W < 700 ? 22 : 17, '#8df0c0', 'center', 700);
     ctx.globalAlpha = 1;
   } else if (st === 'paused') {
     panel(140);
@@ -1440,12 +1798,14 @@ function drawOverlay(t) {
     txt('過關！', W / 2, H / 2 - 55, 42, '#5fd4b4', 'center', 900);
     txt(`剩餘時間獎勵  +${Math.ceil(game.time) * 10}`, W / 2, H / 2 - 5, 18, '#e8ecff', 'center', 600);
     txt('分數 ' + game.score, W / 2, H / 2 + 28, 22, '#ffc94d', 'center', 800);
-    if (T > 0.8) txt(game.level + 1 >= LEVELS.length ? (isTouch() ? '點一下看結局' : '按 Enter 看結局') : hint, W / 2, H / 2 + 68, 14, '#9aa3c7', 'center', 500);
+    if (T > 0.8) txt((game.run ? game.run.room >= ROOMS : game.level + 1 >= LEVELS.length) ? (isTouch() ? '點一下看結局' : '按 Enter 看結局') : hint, W / 2, H / 2 + 68, 14, '#9aa3c7', 'center', 500);
   } else if (st === 'timeup') {
     panel(150);
     txt('時間到！', W / 2, H / 2 - 20, 40, '#ff9f6e', 'center', 900);
-    txt(game.lives > 0 ? '失去一條命，重新挑戰本關' : '沒有剩餘的命了', W / 2, H / 2 + 26, 16, '#e8ecff', 'center', 500);
-  } else if (st === 'gameover' || st === 'victory') {
+    txt(game.lives > 0 ? '失去一條命，重新挑戰' + (game.run ? '這一間' : '本關') : '沒有剩餘的命了', W / 2, H / 2 + 26, 16, '#e8ecff', 'center', 500);
+  } else if (st === 'choose') drawChoose();
+  else if (game.run && (st === 'gameover' || st === 'victory')) drawRunEnd();
+  else if (st === 'gameover' || st === 'victory') {
     const win = st === 'victory';
     panel(240);
     txt(win ? '全部通關！' : 'GAME OVER', W / 2, H / 2 - 75, 44, win ? '#ffc94d' : '#ff5c86', 'center', 900);
@@ -1454,6 +1814,121 @@ function drawOverlay(t) {
     txt(game.newBest ? `★ ${D().name}新紀錄！` : `最高分（${D().name}） ${game.best}`, W / 2, H / 2 + 48, 16, game.newBest ? '#ffc94d' : '#9aa3c7', 'center', 700);
     if (T > 1.0) txt(isTouch() ? '點一下回到標題' : '按 Enter 回到標題', W / 2, H / 2 + 88, 14, '#9aa3c7', 'center', 500);
   }
+}
+
+// ---------- drawing the roguelike mode ----------
+const upPaths = {};
+function drawUpIcon(id, x, y, sz, lv) { // lv: level dots under the icon
+  const U = UPS[id], k = sz / 24, P = upPaths[id] || (upPaths[id] = new Path2D(U.icon));
+  ctx.save(); ctx.translate(x - sz / 2, y - sz / 2); ctx.scale(k, k);
+  ctx.fillStyle = 'rgba(10,12,28,0.85)'; rr(-3, -3, 30, 30, 8); ctx.fill();
+  ctx.strokeStyle = U.col; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(P);
+  if (lv) for (let i = 0; i < upMax(id); i++) { ctx.fillStyle = i < lv ? U.col : 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(12 + (i - (upMax(id) - 1) / 2) * 8, 32, 2.4, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+function wrapTxt(s, x, y, size, col, w, align) { // breaks anywhere except before punctuation, returns the number of lines
+  txt('', x, y, size, col, align, 500);
+  let line = '', n = 0;
+  const out = () => { txt(line, x, y + n++ * size * 1.45, size, col, align, 500); line = ''; };
+  for (const c of s) { if (line && !/[，。、！]/.test(c) && ctx.measureText(line + c).width > w) out(); line += c; }
+  if (line) out();
+  return n;
+}
+function drawRunBack() { // on the floor, behind balls and player
+  for (const tr of game.run.trails) {
+    const a = clamp(tr.t / tr.max, 0, 1);
+    ctx.fillStyle = `rgba(141,240,192,${0.12 + a * 0.2})`; rr(tr.x0 - 14, FLOOR - 44, tr.x1 - tr.x0 + 28, 44, 12); ctx.fill();
+    for (let i = 0; i < 4; i++) { ctx.fillStyle = `rgba(200,255,228,${a * 0.35})`; rr(tr.x0 + (tr.x1 - tr.x0) * i / 3 - 11, FLOOR - 36, 22, 28, 10); ctx.fill(); }
+  }
+}
+function drawRunShot(s) {
+  const wall = s.hold !== undefined;
+  if (wall || s.wide || s.pierce > 0) {
+    ctx.strokeStyle = wall ? `rgba(169,184,255,${0.25 + 0.45 * clamp(s.hold / 0.4, 0, 1)})` : s.pierce > 0 ? 'rgba(124,232,255,0.45)' : 'rgba(255,143,176,0.5)';
+    ctx.lineWidth = wall ? 10 + s.wide * 2 : 6 + s.wide * 2; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(s.x, s.base); ctx.lineTo(s.x, s.top); ctx.stroke();
+  }
+  drawShot(s);
+}
+function drawRunFx() {
+  for (const f of game.run.fx) {
+    const a = f.life / f.max;
+    ctx.globalAlpha = a; ctx.strokeStyle = f.col;
+    if (f.kind === 'blast') {
+      ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (1 - a * a * 0.7), 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = a * 0.25; ctx.fillStyle = f.col; ctx.fill();
+    } else {
+      const n = 7, dx = f.x1 - f.x, dy = f.y1 - f.y, len = Math.hypot(dx, dy) || 1;
+      ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(f.x, f.y);
+      for (let i = 1; i < n; i++) { const j = rand(-12, 12); ctx.lineTo(f.x + dx * i / n - dy / len * j, f.y + dy * i / n + dx / len * j); }
+      ctx.lineTo(f.x1, f.y1); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawDodgeBar(p) { // in the floor strip under the robot: fills up, bright when ready
+  const f = 1 - clamp(p.dodgeCd / dodgeCd(), 0, 1), w = 44, x = clamp(p.x - w / 2, 4, W - w - 4), y = FLOOR + 11;
+  ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(x, y, w, 7, 3.5); ctx.fill();
+  ctx.fillStyle = f < 1 ? '#7f89b8' : '#8df0c0'; rr(x, y, Math.max(7, w * f), 7, 3.5); ctx.fill();
+}
+function drawOwned(cx, y, sz, step, right) { // row of owned upgrades, centred on cx or ending there
+  const ids = Object.keys(game.run.ups), x0 = right ? cx - (ids.length - 1) * step - sz / 2 : cx - (ids.length - 1) * step / 2;
+  ids.forEach((id, i) => drawUpIcon(id, x0 + i * step, y, sz, game.run.ups[id]));
+  return ids.map((id, i) => ({ id, x: x0 + i * step }));
+}
+function drawChoose() {
+  const R = game.run, small = W < 700, tch = isTouch();
+  ctx.fillStyle = 'rgba(8,10,24,0.72)'; ctx.fillRect(0, CEIL, W, H - CEIL);
+  txt('選一個強化', W / 2, small ? 74 : 78, small ? 30 : 28, '#ffffff', 'center', 900);
+  cardRects().forEach((c, i) => {
+    const id = R.choices[i];
+    if (!id) return;
+    const U = UPS[id], lv = has(id), sel = !tch && R.sel === i;
+    ctx.fillStyle = sel ? '#2c3668' : '#1f2750'; rr(c.x, c.y, c.w, c.h, 18); ctx.fill();
+    ctx.strokeStyle = sel ? '#ffffff' : U.col + '99'; ctx.lineWidth = sel ? 3 : 2; ctx.stroke();
+    const tag = lv ? `升到 ${lv + 1} 級` : '新';
+    if (small) {
+      drawUpIcon(id, c.x + 50, c.y + c.h / 2 - 5, 44, lv + 1);
+      txt(U.name, c.x + 98, c.y + 28, 26, '#ffffff', 'left', 800);
+      txt(tag, c.x + c.w - 18, c.y + 28, 18, U.col, 'right', 700);
+      wrapTxt(U.lv[lv], c.x + 98, c.y + (ctx.font = '500 21px system-ui', ctx.measureText(U.lv[lv]).width > c.w - 116 ? 58 : 66), U.lv[lv].length > 19 ? 20 : 21, '#cdd4f5', c.w - 112, 'left');
+    } else {
+      const m = c.x + c.w / 2;
+      drawUpIcon(id, m, c.y + 52, 52, lv + 1);
+      txt(U.name, m, c.y + 122, 24, '#ffffff', 'center', 800);
+      txt(tag, m, c.y + 148, 15, U.col, 'center', 700);
+      wrapTxt(U.lv[lv], m, c.y + 178, 18, '#cdd4f5', c.w - 30, 'center');
+      if (!tch) txt(String(i + 1), c.x + 22, c.y + 22, 17, sel ? '#ffffff' : '#9aa3c7', 'center', 800);
+    }
+  });
+  const own = Object.keys(R.ups).length;
+  if (own) { if (!small) txt('已有的強化', W / 2, 396, 15, '#9aa3c7', 'center', 600); drawOwned(W / 2, small ? 457 : 424, small ? 26 : 24, small ? 46 : 42); }
+  if (!tch) txt('按 1、2、3，或 ← → 加 Enter', W / 2, own ? 472 : 420, 15, '#9aa3c7', 'center', 500);
+}
+function drawRunEnd() {
+  const R = game.run, win = game.state === 'victory', small = W < 700, T = game.stateT;
+  ctx.fillStyle = 'rgba(8,10,24,0.6)'; ctx.fillRect(0, 0, W, H);
+  const pw = small ? 540 : 480;
+  ctx.fillStyle = 'rgba(20,24,48,0.95)'; rr(W / 2 - pw / 2, 50, pw, 412, 20); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1; ctx.stroke();
+  txt(win ? '全部通關！' : `到第 ${R.room} / ${ROOMS} 間`, W / 2, 94, 40, win ? '#ffc94d' : '#ff8fa8', 'center', 900);
+  txt(`分數 ${game.score}`, W / 2, 145, 30, '#ffffff', 'center', 800);
+  txt(game.newBest ? `★ ${D().name}新紀錄！` : `最高分（${D().name}） ${game.best}`, W / 2, 182, small ? 20 : 17, game.newBest ? '#ffc94d' : '#9aa3c7', 'center', 700);
+  const step = small ? 100 : 88, ids = Object.keys(R.ups);
+  if (ids.length) {
+    txt('這一輪的強化', W / 2, 222, small ? 19 : 15, '#9aa3c7', 'center', 600);
+    for (const o of drawOwned(W / 2, 266, 38, step)) txt(UPS[o.id].name, o.x, 320, small ? 20 : 17, '#e8ecff', 'center', 700);
+  } else txt('還沒拿到強化', W / 2, 266, small ? 20 : 17, '#9aa3c7', 'center', 600);
+  txt(`種子 ${R.seed}　·　${D().name}`, W / 2, 361, small ? 19 : 15, '#9aa3c7', 'center', 600);
+  ctx.globalAlpha = T > 1 ? 1 : 0.35;
+  for (const b of endButtons()) {
+    const again = b.k === 'again';
+    ctx.fillStyle = again ? '#5fd4b4' : 'rgba(255,255,255,0.12)'; rr(b.x, b.y, b.w, b.h, 16); ctx.fill();
+    txt(b.name, b.x + b.w / 2, b.y + b.h / 2 + 1, small ? 25 : 21, again ? '#0d1122' : '#e8ecff', 'center', 800);
+  }
+  ctx.globalAlpha = 1;
+  if (!isTouch()) txt('Enter 再來一輪　·　Esc 回首頁', W / 2, 452, 12, '#9aa3c7', 'center', 500);
 }
 
 // ---------- loop ----------
@@ -1473,7 +1948,8 @@ applyMode(ctl.mode); resize(); syncButtons();
 requestAnimationFrame(frame);
 
 // test / debug hook (read-only use recommended)
-window.Splitsky = { diffPills, Snd, SFX, Music, TRACKS, FORM, LOOP, SECTION, drawBall, getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, BUILD, checkUpdate };
+window.Splitsky = { ROOMS, ROOM_TABLE, UPS, UP_IDS, DODGE, CHAIN, MAX_PARTS, makeRoom, roomFault, makeChoices, openChoices, pickUpgrade, dodge, hitBall, popsOf, setMode, modePills, cardRects, endButtons, keys, touch, enterRoom, nextLevel, stepBall,
+  diffPills, Snd, SFX, Music, TRACKS, FORM, LOOP, SECTION, drawBall, getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, BUILD, checkUpdate };
 })();
 </script>
 </body>

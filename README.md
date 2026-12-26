@@ -6,6 +6,8 @@ An original ball-splitting arcade game built with HTML5 Canvas and vanilla JavaS
 
 ## How to play
 
+Two modes, chosen on the title screen (the last choice is remembered): **經典 (Classic)**, the 10 levels described here, and **強化闖關 (Upgrade Run)**, described below.
+
 Pilot a small robot along the ground and fire a beam straight up. A hit splits a ball into two smaller ones that fly apart. The smallest size pops for good. Clear every ball before the timer runs out, and don't let one touch you.
 
 - 4 ball sizes. Smaller balls bounce lower and score more (50 / 80 / 120 / 200).
@@ -16,6 +18,32 @@ Pilot a small robot along the ground and fire a beam straight up. A hit splits a
 - High scores, the chosen difficulty and the sound settings are saved in `localStorage`.
 - All sound is synthesized with the Web Audio API. Balls bounce at a pitch that matches their size, each power-up has its own sound, and there are warnings before a power-up ends and in the last 10 seconds.
 - Original background music, also synthesized live. One theme in three arrangements (title, levels 1-5, and a tenser one for levels 6-10), 40 bars before it repeats. It speeds up in the last 10 seconds, sounds muffled during a time stop, and steps back for important sounds. Music and effects have separate switches.
+
+## Upgrade Run (強化闖關)
+
+A short roguelike run of 6 rooms. Clear a room, pick 1 of 3 upgrades, and see how far one set of lives gets you. Dying ends the run and clears the upgrades.
+
+- Balls and platforms come from a seed, shown on the result screen. Add `?seed=1234` to the address to play a given seed. Every room is checked before it is used: no ball starts on a platform or above the player, nothing can hit the player in the first 1.5 seconds, and no platform layout lets a ball hide.
+- No upgrade ever adds a ball. New ones still only come from splits.
+- **Dodge**: a short roll that nothing can hurt (0.36 s, then a 1.6 s cooldown, shown by the bar under the robot).
+- The best score and room are saved per difficulty, separate from Classic.
+
+| Upgrade | Levels | Effect (level 1) |
+| --- | --- | --- |
+| 穿透光束 | 2 | The beam goes through platforms and through 1 more ball |
+| 裂爆 | 2 | A splitting ball explodes and hits the balls near it |
+| 跳電 | 2 | Every 2nd hit jumps to the nearest other ball |
+| 光牆 | 2 | A beam that reaches the top stays for a moment as a wall that pops balls |
+| 慢動作 | 2 | Popping a smallest ball slows everything down, with an extra, wider beam |
+| 殘影 | 2 | A dodge leaves an afterimage that pops balls |
+| 連擊 | 2 | Hits in a row make the beam faster and wider |
+| 重擊 | 2 | Every 4th hit shrinks a ball by two sizes |
+| 聚攏 | 1 | The two halves stay together and are harmless while faint |
+| 雙管 | 2 | One more beam at a time |
+| 輕裝 | 2 | Shorter dodge cooldown, and an extra beam for 2 s after a dodge |
+| 護盾回充 | 1 | Every room starts with a shield |
+
+Everything is data: `ROOM_TABLE` holds the ball mixes and platform counts per room, and `UPS` holds each upgrade's name, icon, texts and numbers per level. `CHAIN` limits effects that trigger other effects.
 
 ## Difficulty
 
@@ -40,6 +68,9 @@ Keyboard (desktop):
 | Mute everything / restore | M |
 | Fullscreen | F |
 | Choose difficulty (title) | ← → or 1 / 2 / 3 |
+| Switch mode (title) | ↓ or S |
+| Dodge (Upgrade Run) | Shift, ↓ or S |
+| Pick an upgrade | 1 / 2 / 3, or ← → and Enter |
 | Confirm / start | Enter or Space |
 
 The same four icon buttons sit outside the game on every device, below it or beside it on a phone in landscape:
@@ -62,6 +93,8 @@ Touch (phones and tablets) has no fixed move or fire buttons. The whole screen, 
 | Drag + auto fire (default) | Slide a finger left or right anywhere. The robot follows the finger's relative movement (adjustable sensitivity), so the finger never covers it. | Automatic while a finger is down, stops on release |
 | Drag + tap | The first finger slides to move | Tap with any other finger (multi-touch). A quick tap with the moving finger also fires. |
 
+In Upgrade Run a quick upward flick dodges, in both modes. It rolls the way the finger or the robot is moving. Tap a card to pick an upgrade.
+
 The game pauses automatically when the tab loses focus.
 
 ## Run locally
@@ -80,9 +113,11 @@ npm test       # headless Chrome smoke test (desktop and mobile sizes)
 
 The smoke test covers movement, shooting, splitting, scoring, every power-up, losing lives, time-up, level clear, pause, mute, difficulty presets and per-difficulty high scores, ball counts (no ball ever appears except by splitting), a bot that clears all 10 levels on Normal with the real timer, both touch modes with simulated touch (drag distance, auto fire, multi-touch tap, saved settings, saves from an older version), and mobile layouts at 390×844, 844×390, 360×640 and 667×375 (only the toolbar outside the game, no scroll or zoom), and the toolbar, help panel and title screen on desktop and four phone sizes (every button on the title, playing and pause screens, sound button against the separate switches, nothing overlapping on the title screen). It also renders every sound offline to check that it is audible and never clips, counts which sounds each game event plays, and checks bounce throttling, mute, pause and recovery after the audio is suspended. The music is rendered offline too (audible, no clipping, no gap or click where the loop starts over, quieter than the effects), and its live schedule, both switches, old saved settings and cost per frame are checked.
 
-Set `SUITE` to `desktop`, `home`, `mobile`, `audio`, `music` or `version` to run one part. Set `GAME_URL` to test an online copy instead of the local file.
+Set `SUITE` to `desktop`, `home`, `mobile`, `audio`, `music`, `version`, `rogue` or `roguesim` to run one part. Set `GAME_URL` to test an online copy instead of the local file.
 
 The `version` part serves real builds from a local server with GitHub's 10-minute browser cache. It checks the version label, newer / same / older / unreachable versions, that one tap brings the new version without a reload loop, that saved data survives, and the version rule itself.
+
+The `rogue` part covers Upgrade Run with real input: the mode switch, dodge timing, flicks against drags and taps in both touch modes, choosing by key and tap while the game stands still, the result screen, separate best scores, texts that fit their cards on four screen sizes, and the cost of chain reactions. The `roguesim` part checks 400 seeds (2,400 rooms) against the room rules, lets every ball size bounce around 300 seeds to prove none can hide, and plays whole runs plus every upgrade and every pair of upgrades with a bot (`tests/rogue-bot.js`).
 
 ## Versions
 

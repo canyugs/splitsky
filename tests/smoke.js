@@ -1,5 +1,5 @@
 // Headless smoke test for Splitsky. Run: npm test   (env CHROME_PATH overrides the browser binary)
-// SUITE=desktop, SUITE=mobile, SUITE=home, SUITE=audio, SUITE=music or SUITE=version runs one independent part, so they can run at the same time.
+// SUITE=desktop, SUITE=mobile, SUITE=home, SUITE=audio, SUITE=music, SUITE=version, SUITE=rogue or SUITE=roguesim runs one independent part, so they can run at the same time.
 const puppeteer = require('puppeteer-core');
 const path = require('path');
 const fs = require('fs');
@@ -222,7 +222,7 @@ async function musicSuite(browser) {
   await page.keyboard.press('m'); await click('bSet'); await is('M key with both off turns both on', 'M S true true false 開 開');
 
   // ---- 4. saved settings, including those from before the music existed
-  const boot = async saved => { await A(s => { localStorage.clear(); for (const k in s) localStorage.setItem('splitsky.' + k, s[k]); }, saved); await page.reload(); await page.keyboard.press('ArrowRight'); await sleep(500); return A(() => { const S = Splitsky; return [S.Music.track ? 'M' : '-', S.Snd.play('life') ? 'S' : '-', S.Snd.g.out.gain.value].join(' '); }); };
+  const boot = async saved => { await A(s => { localStorage.clear(); for (const k in s) localStorage.setItem('splitsky.' + k, s[k]); }, saved); await sleep(400); await page.reload(); await page.keyboard.press('ArrowRight'); await sleep(500); return A(() => { const S = Splitsky; return [S.Music.track ? 'M' : '-', S.Snd.play('life') ? 'S' : '-', S.Snd.g.out.gain.value].join(' '); }); };
   const old1 = await boot({ muted: 'true' });
   check('old muted setting: music and effects stay silent', old1 === '- - 0', old1);
   await page.keyboard.press('m'); await sleep(300);
@@ -484,7 +484,7 @@ async function toolbarChecks(p, name, tap, shot) {
     return { shown: shown.join(''), top: (r.top - cv.top) / cv.height * 500, in: r.left > cv.left && r.bottom <= cv.bottom, px: parseFloat(getComputedStyle(e).fontSize), text: e.innerText.trim() };
   });
   check(name + ': version is readable in the corner of the title screen only', ver.shown === '100001' && ver.top >= 469 && ver.in && ver.px >= 12 && /^(v\d+\.\d+\.\d+|開發版)$/.test(ver.text), JSON.stringify(ver));
-  check(name + ': title screen shows only name, difficulty, start and best', t.texts.length === 8 && t.texts.some(s => s.includes('開始')) && t.texts.some(s => s.includes('最高分')), t.texts.join(' / '));
+  check(name + ': title screen shows only name, mode, difficulty, start and best', t.texts.length === 10 && t.texts.some(s => s.includes('開始')) && t.texts.some(s => s.includes('最高分')), t.texts.join(' / '));
 }
 
 // ---- version number and update notice. The local part serves real builds with GitHub's 10 minute browser cache.
@@ -1005,12 +1005,12 @@ async function versionSuite(browser) {
   check('drag+tap: a quick single tap also fires', await shots() === 1);
 
   // settings persist across reloads
-  await m.reload(); await sleep(500);
+  await sleep(500); await m.reload(); await sleep(500); // Chrome writes storage a moment later
   check('touch mode persists after reload', await G(() => Splitsky.ctl.mode === 'dragtap'));
   // ----- a player who had the removed tilt mode gets drag + auto fire, everything else is kept -----
   const old = { 'splitsky.ctl': '"tilt"', 'splitsky.tiltSens': '1.75', 'splitsky.hint.tilt': 'true', 'splitsky.used.tilt': 'true', 'splitsky.dragSens': '2', 'splitsky.best.hard': '4321', 'splitsky.diff': '"hard"', 'splitsky.music': 'false', 'splitsky.used.drag': 'true' };
   await G(o => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); }, old);
-  await m.reload(); await sleep(500);
+  await sleep(500); await m.reload(); await sleep(500); // Chrome writes storage a moment later
   const now = await G(() => ({ ...localStorage })), want = { ...old, 'splitsky.ctl': '"drag"' };
   for (const k of ['splitsky.tiltSens', 'splitsky.hint.tilt', 'splitsky.used.tilt']) delete want[k];
   check('saved tilt mode becomes drag + auto fire, other saved data is untouched', JSON.stringify(Object.entries(now).sort()) === JSON.stringify(Object.entries(want).sort()) && await G(() => Splitsky.ctl.mode === 'drag' && Splitsky.ctl.dragSens === 2 && Splitsky.game.best === 4321), JSON.stringify(now));
@@ -1093,6 +1093,7 @@ async function versionSuite(browser) {
   }
   if (suite === 'all' || suite === 'audio') await audioSuite(browser);
   if (suite === 'all' || suite === 'music') await musicSuite(browser);
+  if (['all', 'rogue', 'roguesim'].includes(suite)) await require('./rogue.js')(browser, { URL, OUT, check, input: suite !== 'roguesim', sim: suite !== 'rogue' });
   await browser.close();
   const fails = results.filter(r => r[0] === 'FAIL');
   console.log(`\n${results.length - fails.length}/${results.length} passed`);
