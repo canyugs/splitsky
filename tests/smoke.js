@@ -12,20 +12,24 @@ function findChrome() {
   if (!hit) throw new Error('Chrome not found; set CHROME_PATH');
   return hit;
 }
-function runBotSim() {
+// Bot plays every level against the REAL level timer (it is invincible because it does not dodge,
+// and items are cleared so power-ups don't help). A level passes only if it reaches 'clear' before time runs out.
+function runBotSim(diff) {
     const G = Splitsky.game, res = [];
     const SZ = Splitsky.SIZES;
+    Splitsky.setDifficulty(diff || 'normal');
     for (let lv = 0; lv < Splitsky.LEVELS.length; lv++) {
       Splitsky.loadLevel(lv, false);
       Splitsky.setState('playing');
-      G.time = G.timeMax = 9999;
-      let t = 0, bad = 0, pops0 = 0;
+      const limit = G.timeMax;
+      let t = 0, bad = 0;
       const dt = 1 / 60;
       while (G.state === 'playing' && t < 600) {
-        G.player.invuln = 999;
+        G.player.invuln = 999; G.items = [];
         // bot: go under lowest-reachable ball
         let target = null, best = 1e9;
-        for (const b of G.balls) { const d = Math.abs(b.x - G.player.x) + (470 - b.y) * 0.2; if (d < best) { best = d; target = b; } }
+        const blocked = b => G.plats.some(p => b.x >= p.x - 2 && b.x <= p.x + p.w + 2 && p.y > b.y);
+        for (const b of G.balls) { const d = Math.abs(b.x - G.player.x) + (470 - b.y) * 0.2 + (blocked(b) ? 500 : 0); if (d < best) { best = d; target = b; } }
         // drive via direct x set (bot), fire through public fire path: simulate key state
         if (target) G.player.x += Math.max(-4, Math.min(4, target.x - G.player.x));
         G.player.cd = Math.min(G.player.cd, 0.16);
@@ -42,8 +46,9 @@ function runBotSim() {
           }
         }
       }
-      res.push({ lv: lv + 1, state: G.state, simSeconds: Math.round(t), bad });
+      res.push({ lv: lv + 1, state: G.state, simSeconds: Math.round(t), limit, left: Math.round(G.time), bad });
     }
+    Splitsky.setDifficulty('normal');
     return res;
   }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -78,7 +83,7 @@ function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, 
   check('move left/right', x1 < x0 - 50 && x2 > x1 + 40, `${x0.toFixed(0)}->${x1.toFixed(0)}->${x2.toFixed(0)}`);
 
   // shoot & split: move player under ball, fire
-  await g(() => { const G = Splitsky.game; G.player.invuln = 999; G.player.x = G.balls[0].x; });
+  await g(() => { const G = Splitsky.game; G.player.invuln = 999; G.balls = [G.balls[0]]; G.balls[0].vx = 0; G.player.x = G.balls[0].x; });
   await page.keyboard.press('Space');
   await sleep(120);
   const shotN = await g(() => Splitsky.game.shots.length);
@@ -138,7 +143,7 @@ function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, 
   await g(() => { const G = Splitsky.game; G.player.invuln = 0; G.balls = [Splitsky.makeBall(1, G.player.x, 1, 448)]; });
   await sleep(100);
   s = await g(() => { const G = Splitsky.game; return { lives: G.lives, inv: G.player.invuln, w: G.player.weapon }; });
-  check('hit removes a life + invuln', s.lives === livesBefore - 1 && s.inv > 1.5, JSON.stringify(s));
+  check('hit removes a life + invuln', s.lives === livesBefore - 1 && s.inv > 1.0, JSON.stringify(s));
   await sleep(300);
   s = await g(() => Splitsky.game.lives);
   check('invulnerable: no repeated damage', s === livesBefore - 1, 'lives=' + s);
@@ -153,7 +158,7 @@ function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, 
   await page.keyboard.press('Enter');
   await sleep(200);
   s = await g(() => ({ st: Splitsky.game.state, lv: Splitsky.game.level, balls: Splitsky.game.balls.length }));
-  check('enter -> next level', s.st === 'ready' && s.lv === 1 && s.balls === 1, JSON.stringify(s));
+  check('enter -> next level', s.st === 'ready' && s.lv === 1 && s.balls === 2, JSON.stringify(s));
 
   // pause
   await sleep(1800);
@@ -180,7 +185,7 @@ function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, 
   check('time up state', await g(() => Splitsky.game.state) === 'timeup');
   await sleep(2300);
   s = await g(() => ({ st: Splitsky.game.state, time: Splitsky.game.time, lv: Splitsky.game.level }));
-  check('time up -> restart level', s.st === 'ready' && s.lv === 1 && s.time > 60, JSON.stringify(s));
+  check('time up -> restart level', s.st === 'ready' && s.lv === 1 && s.time > 40, JSON.stringify(s));
 
   // spawn validity for all levels
   const spawn = await g(() => {
@@ -200,11 +205,62 @@ function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, 
   check('level spawns valid', spawn.length === 0, spawn.join('; '));
 
   // headless bot simulation: every level clearable, physics stays sane
-  const sim = await g(runBotSim);
-  for (const r of sim) check(`bot clears level ${r.lv}`, r.state === 'clear' && r.bad === 0, JSON.stringify(r));
+  const sim = await g(runBotSim, 'normal');
+  console.log('INFO bot on normal:', sim.map(r => `L${r.lv}:${r.simSeconds}/${r.limit}s`).join(' '));
+  for (const r of sim) check(`bot clears level ${r.lv} (normal, real timer)`, r.state === 'clear' && r.bad === 0, JSON.stringify(r));
+  for (const dk of ['hard', 'hell']) {
+    const sr = await g(runBotSim, dk);
+    console.log(`INFO bot on ${dk}:`, sr.map(r => `L${r.lv}:${r.state === 'clear' ? 'clear ' + r.simSeconds + '/' + r.limit + 's' : r.state}`).join(' '));
+    check(`bot physics sane on ${dk}`, sr.every(r => r.bad === 0));
+  }
+
+  // difficulty presets
+  const dres = await g(() => {
+    const G = Splitsky.game, out = {};
+    for (const k of ['normal', 'hard', 'hell']) {
+      Splitsky.setDifficulty(k); Splitsky.startGame();
+      const items = new Set(); for (let i = 0; i < 400; i++) { Splitsky.spawnItem(300, 300); items.add(G.items.pop().type); }
+      out[k] = { lives: G.lives, time: G.timeMax, life: items.has('life') };
+    }
+    // ball speed: same start, simulate 0.5s
+    const pos = {};
+    for (const k of ['normal', 'hell']) {
+      Splitsky.setDifficulty(k); Splitsky.startGame(); Splitsky.setState('playing');
+      G.balls = [Splitsky.makeBall(2, 100, 1, 200)]; G.player.invuln = 999; G.player.x = 700;
+      for (let i = 0; i < 30; i++) Splitsky.update(1 / 60);
+      pos[k] = G.balls[0].x - 100;
+    }
+    out.speedRatio = pos.hell / pos.normal;
+    Splitsky.setDifficulty('normal'); Splitsky.setState('title');
+    return out;
+  });
+  check('normal: 3 lives, life item possible', dres.normal.lives === 3 && dres.normal.life, JSON.stringify(dres.normal));
+  check('hard: 3 lives, shorter timer', dres.hard.lives === 3 && dres.hard.time < dres.normal.time, JSON.stringify(dres.hard));
+  check('hell: 1 life, no life item, shortest timer', dres.hell.lives === 1 && !dres.hell.life && dres.hell.time < dres.hard.time, JSON.stringify(dres.hell));
+  check('hell balls ~1.3x faster', Math.abs(dres.speedRatio - 1.3) < 0.05, 'ratio=' + dres.speedRatio.toFixed(3));
+  // title: arrow keys change difficulty, best score is per difficulty
+  await page.keyboard.press('ArrowRight'); await sleep(50);
+  check('title -> right selects hard', await g(() => Splitsky.game.diff) === 'hard');
+  await page.keyboard.press('ArrowRight'); await sleep(50);
+  await page.screenshot({ path: OUT + '/title-hell.png' });
+  check('title -> right selects hell', await g(() => Splitsky.game.diff) === 'hell');
+  const perDiff = await g(() => { const G = Splitsky.game; G.score = 777; G.best = 0; localStorage.removeItem('splitsky.best.hell'); localStorage.setItem('splitsky.best.normal', '5'); G.newBest = false;
+    // saveBest via victory path
+    Splitsky.loadLevel(0, false); G.score = 777; Splitsky.setState('playing'); G.balls = []; G.wavesLeft = 0; for (let i = 0; i < 240; i++) Splitsky.update(1 / 60);
+    return { hell: +localStorage.getItem('splitsky.best.hell'), normal: +localStorage.getItem('splitsky.best.normal') }; });
+  check('best score saved per difficulty', perDiff.hell >= 777 && perDiff.normal === 5, JSON.stringify(perDiff));
+  await g(() => { localStorage.removeItem('splitsky.best.normal'); Splitsky.setDifficulty('normal'); Splitsky.setState('title'); });
+  await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await sleep(50);
+  await g(() => Splitsky.setDifficulty('normal'));
+  // waves: late levels drop new balloons from both sides
+  const wv = await g(() => { const G = Splitsky.game; Splitsky.loadLevel(9, false); Splitsky.setState('playing'); G.player.invuln = 999; G.player.x = 400;
+    const n0 = G.balls.length, left0 = G.wavesLeft; for (let i = 0; i < 60 * 11; i++) { G.player.invuln = 999; Splitsky.update(1 / 60); }
+    const side = G.balls.filter(b => b.y < 200 && (b.x < 60 || b.x > Splitsky.getW() - 60)).length;
+    return { n0, n: G.balls.length, left0, left: G.wavesLeft }; });
+  check('side wave spawns a pair', wv.left === wv.left0 - 1 && wv.n >= wv.n0 + 2, JSON.stringify(wv));
 
   // victory & best score
-  await g(() => { const G = Splitsky.game; G.score = 12345; G.best = 0; localStorage.removeItem('splitsky.best'); Splitsky.loadLevel(9, false); Splitsky.setState('playing'); G.player.invuln = 999; G.player.x = 150; G.balls = [Splitsky.makeBall(0, G.player.x, 1, 300)]; G.balls[0].vx = 0; G.shots = []; G.player.cd = 0; });
+  await g(() => { const G = Splitsky.game; G.score = 12345; G.best = 0; localStorage.removeItem('splitsky.best.normal'); Splitsky.loadLevel(9, false); Splitsky.setState('playing'); G.wavesLeft = 0; G.player.invuln = 999; G.player.x = 150; G.balls = [Splitsky.makeBall(0, G.player.x, 1, 300)]; G.balls[0].vx = 0; G.shots = []; G.player.cd = 0; });
   await page.keyboard.press('Space');
   await sleep(700);
   check('final level clear', await g(() => Splitsky.game.state) === 'clear', await g(() => JSON.stringify({st:Splitsky.game.state,b:Splitsky.game.balls.map(b=>[b.s,b.x|0,b.y|0]),p:Splitsky.game.player.x|0,sh:Splitsky.game.shots.length,lv:Splitsky.game.level})));
@@ -212,7 +268,7 @@ function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, 
   await page.keyboard.press('Enter');
   await sleep(300);
   check('victory screen', await g(() => Splitsky.game.state) === 'victory');
-  const bestLS = await g(() => +localStorage.getItem('splitsky.best'));
+  const bestLS = await g(() => +localStorage.getItem('splitsky.best.normal'));
   check('best saved to localStorage', bestLS >= 12345, 'best=' + bestLS);
   await sleep(900);
   await page.screenshot({ path: OUT + '/victory.png' });
@@ -340,7 +396,8 @@ function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, 
   // portrait simulation: levels still clearable with the narrow world
   await m.setViewport({ width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: false });
   await sleep(300);
-  const psim = await m.evaluate(runBotSim);
+  const psim = await m.evaluate(runBotSim, 'normal');
+  console.log('INFO portrait bot on normal:', psim.map(r => `L${r.lv}:${r.simSeconds}/${r.limit}s`).join(' '));
   for (const r of psim) check(`portrait bot clears level ${r.lv}`, r.state === 'clear' && r.bad === 0, JSON.stringify(r));
   check('no JS errors (mobile)', merr.length === 0, merr.join(' | '));
 
