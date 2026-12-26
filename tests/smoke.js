@@ -102,7 +102,7 @@ function check(name, ok, info = '') { results.push([ok ? 'PASS' : 'FAIL', name, 
   await page.screenshot({ path: OUT + '/split.png' });
 
   // shot limit: normal weapon only 1 wire at a time
-  await g(() => { const G = Splitsky.game; G.balls = []; G.balls.push(Splitsky.makeBall(3, 100, 1, 150)); G.player.x = 700; G.player.cd = 0; });
+  await g(() => { const G = Splitsky.game; G.balls = []; G.balls.push(Splitsky.makeBall(3, 100, 1, 150)); G.player.x = 700; G.player.cd = 0; G.items = []; G.shots = []; G.player.weapon = 'normal'; G.player.weaponT = 0; /* a random drop may have been picked up */ });
   await page.keyboard.down('Space'); await sleep(300);
   const nShots = await g(() => Splitsky.game.shots.length);
   await page.keyboard.up('Space');
