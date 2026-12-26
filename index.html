@@ -277,12 +277,11 @@ function buildBg(ti) {
   const [top, bot, acc] = THEMES[ti % THEMES.length];
   const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, top); gr.addColorStop(1, bot);
   g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  // soft moon
+  // soft sky glow (no solid disc: it would read as a ball)
   const mx = 120 + (ti * 157) % (W - 240), my = 110;
   const mg = g.createRadialGradient(mx, my, 0, mx, my, 160);
   mg.addColorStop(0, acc + '55'); mg.addColorStop(1, acc + '00');
   g.fillStyle = mg; g.fillRect(0, 0, W, H);
-  g.fillStyle = acc + 'cc'; g.beginPath(); g.arc(mx, my, 22, 0, Math.PI * 2); g.fill();
   // stars (deterministic)
   let seed = 7 + ti * 31;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
