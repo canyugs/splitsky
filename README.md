@@ -15,6 +15,7 @@ Pilot a small robot along the ground and fire a beam straight up. A hit splits a
 - Three difficulties, chosen on the title screen. Each keeps its own high score.
 - High scores, the chosen difficulty and the mute setting are saved in `localStorage`.
 - All sound is synthesized with the Web Audio API. Balls bounce at a pitch that matches their size, each power-up has its own sound, and there are warnings before a power-up ends and in the last 10 seconds.
+- Original background music, also synthesized live. One theme in three arrangements (title, levels 1-5, and a tenser one for levels 6-10), 40 bars before it repeats. It speeds up in the last 10 seconds, sounds muffled during a time stop, and steps back for important sounds. Music and effects have separate switches.
 
 ## Difficulty
 
@@ -36,10 +37,12 @@ Keyboard (desktop):
 | Move | ← → or A / D |
 | Fire | Space, ↑, W, J or Z |
 | Pause | P or Esc |
-| Mute | M |
+| Mute everything / restore | M |
 | Fullscreen | F |
 | Choose difficulty (title) | ← → or 1 / 2 / 3 |
 | Confirm / start | Enter or Space |
+
+Music (音樂) and effects (音效) can be switched off separately under **聲音設定** (**操作設定** on touch devices) on the title or pause screen. The mute key and the speaker button silence both, and restore each to its own switch. Everything is saved in `localStorage`. Browsers only allow sound after the first key press or tap, so the title music starts then.
 
 Touch (phones and tablets) has no fixed move or fire buttons. The whole screen, including the free area under the game in portrait, is the touch surface. Only a small pause button stays visible. Pick one of three control modes under **操作設定** on the title or pause screen. The choice and sensitivities are saved in `localStorage`, and each mode shows a short hint the first time you play it.
 
@@ -67,9 +70,9 @@ npm test       # headless Chrome smoke test (desktop and mobile sizes)
 
 `npm test` uses `puppeteer-core` with an installed Chrome or Chromium. Set `CHROME_PATH` if it isn't found automatically. Screenshots go to `screenshots/`, or to `SCREENSHOT_DIR` if set.
 
-The smoke test covers movement, shooting, splitting, scoring, every power-up, losing lives, time-up, level clear, pause, mute, difficulty presets and per-difficulty high scores, ball counts (no ball ever appears except by splitting), a bot that clears all 10 levels on Normal with the real timer, and all three touch modes with simulated touch and `deviceorientation` events (drag distance, auto fire, multi-touch tap, tilt dead zone and direction, iOS permission granted or denied, no-sensor fallback, saved settings), and mobile layouts at 390×844, 844×390, 360×640 and 667×375 (only the pause button outside the game, no scroll or zoom). It also renders every sound offline to check that it is audible and never clips, counts which sounds each game event plays, and checks bounce throttling, mute, pause and recovery after the audio is suspended.
+The smoke test covers movement, shooting, splitting, scoring, every power-up, losing lives, time-up, level clear, pause, mute, difficulty presets and per-difficulty high scores, ball counts (no ball ever appears except by splitting), a bot that clears all 10 levels on Normal with the real timer, and all three touch modes with simulated touch and `deviceorientation` events (drag distance, auto fire, multi-touch tap, tilt dead zone and direction, iOS permission granted or denied, no-sensor fallback, saved settings), and mobile layouts at 390×844, 844×390, 360×640 and 667×375 (only the pause button outside the game, no scroll or zoom). It also renders every sound offline to check that it is audible and never clips, counts which sounds each game event plays, and checks bounce throttling, mute, pause and recovery after the audio is suspended. The music is rendered offline too (audible, no clipping, no gap or click where the loop starts over, quieter than the effects), and its live schedule, both switches, old saved settings and cost per frame are checked.
 
-Set `SUITE` to `desktop`, `mobile` or `audio` to run one part.
+Set `SUITE` to `desktop`, `mobile`, `audio` or `music` to run one part.
 
 ## Deployment (CI/CD)
 

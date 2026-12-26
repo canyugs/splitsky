@@ -34,7 +34,9 @@
   #cvwrap{position:relative}
   #bSet{display:none;position:absolute;left:8px;top:8px;width:auto;height:40px;padding:0 14px;border-radius:12px;font-size:14px;font-weight:700;
     background:rgba(13,17,34,.78);gap:6px}
-  body.touch.showset #bSet{display:flex}
+  body.showset #bSet{display:flex}
+  body:not(.touch) .tch,body.touch .dsk{display:none!important}
+  #settings .btn.off{opacity:.55}
   #toast{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:max-content;max-width:90%;box-sizing:border-box;padding:10px 16px;border-radius:12px;
     background:rgba(13,17,34,.86);box-shadow:0 0 0 1px rgba(255,255,255,.14);color:#fff;font-size:14px;font-weight:600;line-height:1.5;text-align:center;
     pointer-events:none;opacity:0;transition:opacity .25s}
@@ -79,7 +81,7 @@
   <div id="stage">
     <div id="cvwrap">
       <canvas id="cv" width="800" height="500" aria-label="Splitsky 遊戲畫面"></canvas>
-      <button class="btn" id="bSet" aria-label="操作設定"><svg viewBox="0 0 24 24" style="width:18px;height:18px"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>操作設定</button>
+      <button class="btn" id="bSet" aria-label="設定"><svg viewBox="0 0 24 24" style="width:18px;height:18px"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span class="tch">操作設定</span><span class="dsk">聲音設定</span></button>
       <div id="toast" role="status" aria-live="polite"></div>
     </div>
     <div id="tools">
@@ -93,18 +95,19 @@
   </div>
   <div id="zone"></div>
 </div>
-<div id="settings" role="dialog" aria-modal="true" aria-label="操作設定">
+<div id="settings" role="dialog" aria-modal="true" aria-label="設定">
   <div class="panel">
-    <h2>手機操作方式</h2>
-    <div class="modes">
+    <h2><span class="tch">手機操作方式</span><span class="dsk">聲音設定</span></h2>
+    <div class="modes tch">
       <button class="btn mode" data-mode="drag"><b>拖曳＋自動射擊</b><span>任何地方左右滑動移動，按住自動連射</span></button>
       <button class="btn mode" data-mode="dragtap"><b>拖曳＋點擊射擊</b><span>一指滑動移動，另一指點擊射擊</span></button>
       <button class="btn mode" data-mode="tilt"><b>傾斜＋點擊射擊</b><span>左右傾斜手機移動，點畫面射擊</span></button>
     </div>
-    <div class="row" id="rowDrag"><span>拖曳靈敏度</span><span style="display:flex;align-items:center;gap:6px"><button class="btn" id="sDragM" aria-label="降低拖曳靈敏度">−</button><output id="oDrag"></output><button class="btn" id="sDragP" aria-label="提高拖曳靈敏度">＋</button></span></div>
-    <div class="row" id="rowTilt"><span>傾斜靈敏度</span><span style="display:flex;align-items:center;gap:6px"><button class="btn" id="sTiltM" aria-label="降低傾斜靈敏度">−</button><output id="oTilt"></output><button class="btn" id="sTiltP" aria-label="提高傾斜靈敏度">＋</button></span></div>
-    <div id="setMsg" role="status"></div>
-    <div class="row acts"><button class="btn" id="sMute">音效：開</button><button class="btn" id="sFs">全螢幕</button><button class="btn" id="sClose">完成</button></div>
+    <div class="row tch" id="rowDrag"><span>拖曳靈敏度</span><span style="display:flex;align-items:center;gap:6px"><button class="btn" id="sDragM" aria-label="降低拖曳靈敏度">−</button><output id="oDrag"></output><button class="btn" id="sDragP" aria-label="提高拖曳靈敏度">＋</button></span></div>
+    <div class="row tch" id="rowTilt"><span>傾斜靈敏度</span><span style="display:flex;align-items:center;gap:6px"><button class="btn" id="sTiltM" aria-label="降低傾斜靈敏度">−</button><output id="oTilt"></output><button class="btn" id="sTiltP" aria-label="提高傾斜靈敏度">＋</button></span></div>
+    <div id="setMsg" class="tch" role="status"></div>
+    <div class="row acts"><button class="btn" id="sMusic">音樂：開</button><button class="btn" id="sSfx">音效：開</button></div>
+    <div class="row acts"><button class="btn" id="sFs">全螢幕</button><button class="btn" id="sClose">完成</button></div>
   </div>
 </div>
 <script>
@@ -264,8 +267,10 @@ const SFX = {
   resume:  { pri: 1, gap: 0.05, max: 1, len: 0.18, fn: k => seq(k, [440, 660], 0.08, 0.09, 'triangle', 0.16) },
   deny:    { pri: 1, gap: 0.1, max: 1, len: 0.3, fn: k => seq(k, [294, 247], 0.13, 0.13, 'triangle', 0.22) },
 };
+const MUSIC_VOL = 0.5;
 const Snd = {
-  ac: null, g: null, muted: store.get('splitsky.muted', false),
+  ac: null, g: null, muted: store.get('splitsky.muted', false), // muted: master switch (M key), silences music too
+  on: store.get('splitsky.sfx', true), // sound effects only; the music has its own switch
   live: [], lastAt: {}, ct: -1, ctAt: 0, wokeAt: -9, stuck: false, onPlay: null, // onPlay(name, arg, played): test hook
   clock: () => performance.now() / 1000,
   // voices -> lo / hi bus -> compressor -> soft limiter (never above 0.95) -> mute gain -> speakers
@@ -277,7 +282,11 @@ const Snd = {
     for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1, a = Math.abs(x); c[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.25 * Math.tanh((a - 0.7) / 0.25)); }
     lim.curve = c;
     pre.connect(comp); comp.connect(post); post.connect(lim); lim.connect(out); out.connect(ac.destination);
-    const g = { ac, pre, out, lo: null, hi: null };
+    // music -> duck gain -> tone filter (closed during time stop) -> limiter, so that it never pumps the effects' compressor
+    const music = ac.createGain(), flt = ac.createBiquadFilter(), vol = ac.createGain();
+    flt.type = 'lowpass'; flt.frequency.value = 16000; flt.Q.value = 0.3; vol.gain.value = MUSIC_VOL;
+    music.connect(flt); flt.connect(vol); vol.connect(lim);
+    const g = { ac, pre, out, music, tone: flt, muffled: false, lo: null, hi: null };
     this.buses(g);
     return g;
   },
@@ -286,6 +295,7 @@ const Snd = {
     const d = SFX[name], t = g.ac.currentTime;
     if (d.pri === 2) { // duck the background so important sounds stand out
       const p = g.lo.gain; p.cancelScheduledValues(t); p.setValueAtTime(0.35, t); p.setValueAtTime(0.35, t + d.len * 0.6); p.linearRampToValueAtTime(1, t + d.len + 0.15);
+      Music.duck(g, t, name === 'count' ? 0.75 : 0.35, d.len);
     }
     d.fn({ ac: g.ac, out: d.pri ? g.hi : g.lo, t, v }, arg);
   },
@@ -316,7 +326,9 @@ const Snd = {
     }
     this.buses(this.g); this.live = [];
   },
-  sleep() { if (!this.ac) return; this.cut(true); try { const p = this.ac.suspend(); if (p && p.catch) p.catch(() => {}); } catch (_) {} },
+  sleep() { if (!this.ac) return; this.cut(true); Music.stop(0); try { const p = this.ac.suspend(); if (p && p.catch) p.catch(() => {}); } catch (_) {} },
+  setOn(v) { this.on = v; store.set('splitsky.sfx', v); if (!v) this.cut(); },
+  silent() { return this.muted || (!this.on && !Music.on); },
   setMuted(m) {
     this.muted = m; store.set('splitsky.muted', m);
     if (!this.g) return;
@@ -326,7 +338,7 @@ const Snd = {
   play(name, arg, v = 1) {
     const d = SFX[name], now = this.clock();
     // a context that is not running (and was not woken just now) would store sounds up and play them all at once later
-    let ok = !!this.ac && !this.muted && !document.hidden && (this.ac.state === 'running' || now - this.wokeAt < 0.5);
+    let ok = !!this.ac && this.on && !this.muted && !document.hidden && (this.ac.state === 'running' || now - this.wokeAt < 0.5);
     if (ok) { // some devices report 'running' while the output is still opening and the clock stands still: same problem
       const real = performance.now(), ct = this.ac.currentTime;
       if (ct !== this.ct) { this.ct = ct; this.ctAt = real; } else if (real - this.ctAt > 300) ok = false;
@@ -346,6 +358,105 @@ const Snd = {
 ['pointerdown', 'pointerup', 'touchend', 'keydown'].forEach(t => window.addEventListener(t, () => Snd.init(), { capture: true, passive: true }));
 ['pageshow', 'focus'].forEach(t => window.addEventListener(t, () => Snd.wake()));
 window.addEventListener('pagehide', () => Snd.sleep());
+
+// ---------- music (original, generated note by note) ----------
+// One theme, "falling bounce": hits 3 + 2 + 1 + 1 + 1 eighths apart, like a ball settling. 40 bars before it repeats.
+// Notes are scheduled ahead on the AudioContext clock from the frame loop, so timing never depends on timers or frame rate.
+const DEG = [0, 2, 4, 5, 7, 9, 11];
+const degF = d => 440 * Math.pow(2, (62 + 12 * Math.floor(d / 7) + DEG[d % 7] - 69) / 12); // D major, 0 = D4
+const _ = -1; // rest (the previous note rings on)
+const MELODY = {
+  A: [[4,_,_,7,_,4,7,9], [8,_,_,5,_,7,5,_], [5,_,_,3,_,5,7,8], [8,_,6,_,4,_,_,_], [4,_,_,7,_,4,7,9], [11,_,_,9,_,8,6,_], [7,_,_,5,_,7,8,9], [8,_,_,_,6,_,4,_]],
+  B: [[_,_,9,9,_,7,_,10], [9,_,8,_,_,_,6,_], [_,_,8,8,_,6,_,9], [8,_,7,_,_,_,5,_], [_,_,7,8,_,10,_,8], [7,_,5,_,7,_,_,_], [6,_,_,8,_,6,8,10], [11,_,_,_,8,_,_,_]],
+  C: [[9,_,_,_,_,_,7,_], [8,_,7,_,5,_,_,_], [7,_,_,_,_,_,_,_], [5,_,7,_,8,_,_,_], [8,_,_,_,_,_,10,_], [9,_,8,_,7,_,_,_], [6,_,_,_,8,_,_,_], [_,_,4,_,6,_,8,_]],
+};
+MELODY.A2 = MELODY.A.slice(0, 6).concat([[10,_,9,_,7,_,5,_], [6,_,8,_,_,_,_,_]]);
+const CHORDS = { // scale degree of each bar's root; the late levels lean on the minor chords
+  day:  { A: [0,5,3,4,0,2,3,4], A2: [0,5,3,4,0,2,3,4], B: [3,4,2,5,1,3,4,4], C: [5,5,3,3,1,1,4,4] },
+  dusk: { A: [5,5,3,4,5,2,3,2], A2: [5,5,3,4,5,2,3,4], B: [1,2,3,5,1,3,4,2], C: [5,5,3,3,1,1,4,4] },
+};
+const FORM = ['A', 'A2', 'B', 'A2', 'C'], SECTION = 64, LOOP = FORM.length * SECTION; // in eighth notes
+const TRACKS = {
+  title: { bpm: 96, chords: 'day', drums: false },
+  game:  { bpm: 122, chords: 'day', drums: true },
+  late:  { bpm: 132, chords: 'dusk', drums: true, drive: true }, // levels 6-10
+};
+const Music = {
+  on: store.get('splitsky.music', true), track: null, n: 0, next: 0, seg: null, hurry: false, steps: 0,
+  stepLen(track, hurry) { return 30 / TRACKS[track].bpm / (hurry ? 1.22 : 1); },
+  // schedules eighth note n of a track at time t
+  note(k0, track, n, hurry) {
+    const T = TRACKS[track], sec = FORM[(n / SECTION | 0) % FORM.length], bar = (n >> 3) % 8, i = n % 8, pass = n / SECTION | 0;
+    const st = this.stepLen(track, hurry), k = k0, root = CHORDS[T.chords][sec][bar], calm = sec === 'C', mel = MELODY[sec];
+    const d = mel[bar][i];
+    if (d >= 0) {
+      let len = 1; while (len < 5 && (i + len < 8 ? mel[bar][i + len] : mel[(bar + 1) % 8][i + len - 8]) < 0) len++;
+      const dur = st * (len + 0.6);
+      tone(k, degF(d), dur, 'triangle', T.drums ? 0.075 : 0.06);
+      tone(k, degF(d) * 2, dur * 0.6, 'sine', 0.014);
+      if (pass === 3 && d > 2) tone(k, degF(d - 2), dur, 'sine', 0.032); // the last A2 adds a harmony
+    }
+    const bass = degF(root) / 4 * (root > 3 ? 0.5 : 1) * 2; // C2..C3 range, doubled below by the octave
+    if (T.drive ? !calm || i % 2 === 0 : T.drums && !calm ? i === 0 || i === 3 || i === 6 : i === 0 || i === 4)
+      tone(k, bass * (T.drive && i % 2 ? 2 : i === 6 && T.drums ? 1.5 : 1), st * (T.drums ? 1.5 : 3.5), 'triangle', T.drums ? 0.085 : 0.06);
+    if (sec === 'B' && T.drums) { if (i % 4 === 2) [0, 2, 4].forEach(x => tone(k, degF(root % 5 + x), st * 1.1, 'triangle', 0.02)); }
+    else tone(k, degF(root % 5 + [0, 2, 4, 2, 0, 4, 2, 4][i]), st * 1.6, 'triangle', T.drums ? 0.022 : 0.03);
+    if (T.drums && !calm) {
+      if (i === 0 || i === 4 || (T.drive && i === 7 && bar % 2)) tone(k, 130, 0.13, 'sine', 0.11, 48);
+      if (i % 2 || T.drive) noise(k, 0.035, i === 4 ? 0.035 : 0.022, 7500);
+    }
+    if (T.drums && bar === 7 && i > 3) noise(k, 0.07, 0.02 + i * 0.004, 2600); // fill into the next section
+    if (hurry) { // last 10 seconds: faster, with a pulsing high line and double-time ticks
+      tone(k, degF(root % 5 + (i % 2 ? 11 : 7)), st * 0.7, 'square', 0.014);
+      for (const h of [0, 0.5]) noise(k, 0.03, 0.03, 7500, null, st * h);
+    }
+  },
+  want() { // what should be playing right now
+    if (!this.on || Snd.muted || document.hidden) return null;
+    const s = game.state;
+    return s === 'title' ? 'title' : s === 'ready' || s === 'playing' ? (game.level >= 5 ? 'late' : 'game') : null;
+  },
+  tick() { // called every frame
+    const ac = Snd.ac;
+    if (this.seg && (this.seg.ac !== ac || ac.state === 'closed')) this.stop(0);
+    const w = this.want();
+    if (w !== this.track) {
+      const fresh = game.state === 'title' || this.track === 'title';
+      if (this.track) this.stop(w || this.on && !Snd.muted ? 0.15 : 0.04);
+      if (fresh) this.n = 0;
+    }
+    if (!w || !ac || ac.state !== 'running') return;
+    const t = ac.currentTime, g = Snd.g;
+    if (!this.seg) {
+      this.seg = { ac, gain: ac.createGain() };
+      this.seg.gain.gain.setValueAtTime(0, t); this.seg.gain.gain.linearRampToValueAtTime(1, t + 0.05);
+      this.seg.gain.connect(g.music); this.track = w; this.next = t + 0.06;
+    }
+    const muffle = game.freezeT > 0 && game.state === 'playing';
+    if (muffle !== g.muffled) { g.muffled = muffle; g.tone.frequency.cancelScheduledValues(t); g.tone.frequency.setTargetAtTime(muffle ? 480 : 16000, t, muffle ? 0.06 : 0.12); }
+    this.hurry = game.state === 'playing' && game.time <= 10;
+    const st = this.stepLen(w, this.hurry);
+    while (this.next < t) { this.next += st; this.n = (this.n + 1) % LOOP; } // after a long stall skip ahead, never pile up
+    while (this.next < t + 0.3) {
+      this.note({ ac, out: this.seg.gain, t: this.next, v: 1 }, w, this.n, this.hurry);
+      this.next += st; this.n = (this.n + 1) % LOOP; this.steps++;
+    }
+  },
+  stop(fade) {
+    const s = this.seg; this.seg = null; this.track = null;
+    // after a level the next section follows, so short levels still get to hear all of it; after a pause the same bar comes back
+    this.n = /clear|timeup|gameover|victory/.test(game.state) ? Math.ceil(this.n / SECTION) * SECTION % LOOP : this.n & ~7;
+    if (!s) return;
+    const p = s.gain.gain, t = s.ac.currentTime;
+    if (!fade) { s.gain.disconnect(); return; }
+    p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(0, t + fade);
+    setTimeout(() => s.gain.disconnect(), 500);
+  },
+  duck(g, t, depth, len) {
+    const p = g.music.gain; p.cancelScheduledValues(t); p.setTargetAtTime(depth, t, 0.02); p.setTargetAtTime(1, t + len, 0.12);
+  },
+  setOn(v) { this.on = v; store.set('splitsky.music', v); },
+};
 
 // ---------- canvas & sizing ----------
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
@@ -502,7 +613,12 @@ function togglePause() {
   else if (game.state === 'paused') { game.state = game.prevState || 'playing'; Snd.play('resume'); }
   syncButtons();
 }
-function toggleMute() { Snd.init(); Snd.setMuted(!Snd.muted); Snd.play('ui'); syncButtons(); }
+function toggleMute() { // M key and speaker button: everything off, or back to the two separate switches
+  Snd.init();
+  const quiet = Snd.silent();
+  if (quiet && !Snd.on && !Music.on) { Snd.setOn(true); Music.setOn(true); } // nothing to go back to: turn both on
+  Snd.setMuted(!quiet); Snd.play('ui'); syncButtons(); syncSettings();
+}
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'fire', ArrowUp: 'fire', KeyW: 'fire', KeyJ: 'fire', KeyZ: 'fire' };
 window.addEventListener('keydown', e => {
   const k = KEYMAP[e.code];
@@ -515,6 +631,7 @@ window.addEventListener('keydown', e => {
     if (n) { setDifficulty(n); Snd.init(); Snd.play('ui'); return; }
   }
   if (k === 'fire' && game.state === 'playing') fireQueued = true;
+  if (e.code === 'Escape' && settingsEl.classList.contains('open')) { closeSettings(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape') { togglePause(); return; }
   if (e.code === 'KeyM') { toggleMute(); return; }
   if (e.code === 'KeyF') { toggleFullscreen(); return; }
@@ -668,7 +785,10 @@ const settingsEl = document.getElementById('settings');
 function syncSettings() {
   document.getElementById('oDrag').textContent = ctl.dragSens.toFixed(2).replace(/0$/, '') + '×';
   document.getElementById('oTilt').textContent = ctl.tiltSens.toFixed(2).replace(/0$/, '') + '×';
-  document.getElementById('sMute').textContent = Snd.muted ? '音效：關' : '音效：開';
+  for (const [id, name, ch] of [['sMusic', '音樂', Music], ['sSfx', '音效', Snd]]) {
+    const on = ch.on && !Snd.muted, el = document.getElementById(id);
+    el.textContent = name + (on ? '：開' : '：關'); el.setAttribute('aria-pressed', on); el.classList.toggle('off', !on);
+  }
   document.getElementById('sFs').style.display = canFs ? '' : 'none';
 }
 function openSettings() { Snd.init(); Snd.play('open'); resetTouch(); setMsg(''); syncSettings(); settingsEl.classList.add('open'); }
@@ -679,7 +799,13 @@ onTap('sDragM', () => bump('dragSens', -0.25, 0.5, 3, 'splitsky.dragSens'));
 onTap('sDragP', () => bump('dragSens', 0.25, 0.5, 3, 'splitsky.dragSens'));
 onTap('sTiltM', () => bump('tiltSens', -0.25, 0.5, 2, 'splitsky.tiltSens'));
 onTap('sTiltP', () => bump('tiltSens', 0.25, 0.5, 2, 'splitsky.tiltSens'));
-onTap('sMute', () => { toggleMute(); syncSettings(); });
+function toggleChannel(ch, other) {
+  if (Snd.muted) { Snd.setMuted(false); ch.setOn(true); other.setOn(false); } // both showed "off": turn on just the one that was tapped
+  else ch.setOn(!ch.on);
+  Snd.play('step'); syncSettings(); syncButtons();
+}
+onTap('sMusic', () => toggleChannel(Music, Snd));
+onTap('sSfx', () => toggleChannel(Snd, Music));
 onTap('sFs', () => { Snd.play('ui'); toggleFullscreen(); });
 onTap('sClose', closeSettings);
 onTap('bSet', openSettings);
@@ -739,7 +865,7 @@ if (('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer:coa
 window.addEventListener('touchstart', enableTouchUI, { passive: true });
 
 function syncButtons() {
-  document.getElementById('muteIcon').innerHTML = Snd.muted
+  document.getElementById('muteIcon').innerHTML = Snd.silent()
     ? '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>'
     : '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/>';
   document.getElementById('bPause').classList.toggle('on', game.state === 'paused');
@@ -1265,7 +1391,7 @@ function drawOverlay(t) {
     panel(170);
     txt('暫停', W / 2, H / 2 - 40, 40, '#ffffff', 'center', 900);
     txt(isTouch() ? '點畫面或暫停鍵繼續' : '按 P / Esc / Enter 繼續', W / 2, H / 2 + 10, 16, '#b8c0e6', 'center', 500);
-    txt(isTouch() ? `操作：${MODES[ctl.mode].name}　左上「操作設定」可切換` : (Snd.muted ? '音效：關（M 切換）' : '音效：開（M 切換）'), W / 2, H / 2 + 44, 13, '#9aa3c7', 'center', 500);
+    txt(isTouch() ? `操作：${MODES[ctl.mode].name}　左上「操作設定」可切換` : (Snd.silent() ? '聲音：關（M 切換）' : '聲音：開（M 切換）'), W / 2, H / 2 + 44, 13, '#9aa3c7', 'center', 500);
   } else if (st === 'clear') {
     panel(200);
     txt('過關！', W / 2, H / 2 - 55, 42, '#5fd4b4', 'center', 900);
@@ -1294,6 +1420,7 @@ function frame(now) {
   if (dt > 1 / 30) dt = 1 / 30;
   if (dt < 0) dt = 0;
   update(dt);
+  Music.tick();
   draw(now / 1000);
   if (game.state !== shownT) { shownT = game.state; syncButtons(); }
   requestAnimationFrame(frame);
@@ -1302,7 +1429,7 @@ applyMode(ctl.mode); resize(); syncButtons();
 requestAnimationFrame(frame);
 
 // test / debug hook (read-only use recommended)
-window.Splitsky = { Snd, SFX, drawBall, getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, screenTilt, tiltAxis };
+window.Splitsky = { Snd, SFX, Music, TRACKS, FORM, LOOP, SECTION, drawBall, getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, screenTilt, tiltAxis };
 })();
 </script>
 </body>

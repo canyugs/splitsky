@@ -1,5 +1,5 @@
 // Headless smoke test for Splitsky. Run: npm test   (env CHROME_PATH overrides the browser binary)
-// SUITE=desktop, SUITE=mobile or SUITE=audio runs one independent part, so they can run at the same time.
+// SUITE=desktop, SUITE=mobile, SUITE=audio or SUITE=music runs one independent part, so they can run at the same time.
 const puppeteer = require('puppeteer-core');
 const path = require('path');
 const fs = require('fs');
@@ -70,6 +70,183 @@ function checkPops(name, res) {
 }
 
 // Sound: renders every effect offline, then drives the real game loop and counts which sounds each event plays.
+// Background music: offline rendering, scheduling, switches, pause / background / time stop, old settings.
+async function musicSuite(browser) {
+  const page = await browser.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewport({ width: 1000, height: 640 });
+  await page.goto(URL);
+  const A = (fn, ...a) => page.evaluate(fn, ...a);
+
+  // ---- 1. offline: every section of every track, plus the hurry version, through the real graph
+  const off = await A(async () => {
+    const { Snd, Music, TRACKS, SECTION, LOOP, FORM } = Splitsky, SR = 44000, out = {}, W = SR / 20;
+    const render = async (track, n0, n1, hurry, freeze) => {
+      const st = Music.stepLen(track, hurry), ac = new OfflineAudioContext(1, Math.ceil(SR * (n1 - n0) * st), SR), g = Snd.graph(ac, false);
+      if (freeze) g.tone.frequency.value = 480;
+      for (let n = n0; n < n1; n++) Music.note({ ac, out: g.music, t: (n - n0) * st, v: 1 }, track, n % LOOP, hurry);
+      return (await ac.startRendering()).getChannelData(0);
+    };
+    const stat = d => {
+      let peak = 0, sum = 0, loud = 0, gap = 0, run = 0, jump = 0;
+      for (let i = 0; i < d.length; i++) { peak = Math.max(peak, Math.abs(d[i])); sum += d[i] ** 2; if (i) jump = Math.max(jump, Math.abs(d[i] - d[i - 1])); }
+      for (let i = 0; i + W <= d.length; i += W) { let e = 0; for (let j = 0; j < W; j++) e += d[i + j] ** 2; e = Math.sqrt(e / W); loud = Math.max(loud, e); run = e < 0.0008 ? run + 0.05 : 0; gap = Math.max(gap, run); }
+      return { peak: +peak.toFixed(3), rms: +Math.sqrt(sum / d.length).toFixed(4), loud: +loud.toFixed(4), gap: +gap.toFixed(2), jump: +jump.toFixed(3) };
+    };
+    const treble = async d => { // level above 2 kHz; three filters in a row, or the bass leaks through
+      const ac = new OfflineAudioContext(1, d.length, SR), b = ac.createBuffer(1, d.length, SR), s = ac.createBufferSource(); let end = s;
+      b.copyToChannel(d, 0); s.buffer = b; s.start();
+      for (let i = 0; i < 3; i++) { const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2000; end.connect(f); end = f; }
+      end.connect(ac.destination);
+      const o = (await ac.startRendering()).getChannelData(0); let e = 0; for (const x of o) e += x * x;
+      return +(Math.sqrt(e / o.length) * 1000).toFixed(3);
+    };
+    for (const t in TRACKS) {
+      const sec = [];
+      for (let s = 0; s < FORM.length; s++) sec.push(stat(await render(t, s * SECTION, (s + 1) * SECTION, false)));
+      // two bars on each side of the point where the loop starts over, against the same length inside a section
+      const joint = stat(await render(t, LOOP - 16, LOOP + 16, false)), inner = stat(await render(t, 16, 48, false));
+      out[t] = { secs: LOOP * Music.stepLen(t, false), sec, joint, inner, hurry: stat(await render(t, 0, SECTION, true)), hurryRate: Music.stepLen(t, false) / Music.stepLen(t, true) };
+    }
+    const a = await render('game', 0, 32, false), b = await render('game', 0, 32, false, true);
+    // sounds to compare with
+    const sfx = {};
+    for (const [n, x] of [['pop', 0], ['hit'], ['timeup'], ['life'], ['clear']]) {
+      const ac = new OfflineAudioContext(1, SR * 2, SR), g = Snd.graph(ac, false);
+      ac.suspend(0.5).then(() => { Snd.emit(g, n, x); ac.resume(); });
+      sfx[n] = stat((await ac.startRendering()).getChannelData(0).slice(SR / 2)).loud;
+    }
+    return { out, bright: await treble(a), dull: await treble(b), dullRms: stat(b).rms, sfx };
+  });
+  const tr = Object.entries(off.out), all = tr.flatMap(([, t]) => [...t.sec, t.joint, t.hurry]);
+  console.log('music ' + JSON.stringify(Object.fromEntries(tr.map(([k, t]) => [k, { secs: +t.secs.toFixed(1), rms: t.sec.map(s => s.rms), loud: Math.max(...t.sec.map(s => s.loud)), hurry: t.hurry.rms, joint: t.joint }]))) + ' sfx ' + JSON.stringify(off.sfx));
+  check('music: every section of every track is audible', all.every(s => s.rms > 0.005), 'quietest ' + Math.min(...all.map(s => s.rms)));
+  check('music: never near clipping', all.every(s => s.peak < 0.5), 'loudest peak ' + Math.max(...all.map(s => s.peak)));
+  check('music: more than a minute before it repeats', tr.every(([, t]) => t.secs > 60), tr.map(([k, t]) => k + ' ' + t.secs.toFixed(0) + 's').join(', '));
+  check('music: no gaps, also where the loop starts over', all.every(s => s.gap < 0.3), 'longest ' + Math.max(...all.map(s => s.gap)) + 's');
+  check('music: no click where the loop starts over', tr.every(([, t]) => t.joint.jump <= t.inner.jump * 1.5 && t.joint.peak <= t.inner.peak * 1.5), JSON.stringify(tr.map(([k, t]) => [k, t.joint.jump, t.inner.jump])));
+  const top = Math.max(...tr.filter(([k]) => k !== 'title').flatMap(([, t]) => t.sec.map(s => s.rms)));
+  check('music: average level well below the sound effects', Object.values(off.sfx).every(v => v > top * 2.5), `music ${top}, ${JSON.stringify(off.sfx)}`);
+  check('music: hurry is faster and fuller', tr.every(([, t]) => t.hurryRate > 1.15));
+  check('music: time stop muffles it', off.dull < off.bright * 0.5 && off.dullRms > 0.002, `treble ${off.bright} -> ${off.dull}`);
+
+  // ---- 2. live
+  await A(() => {
+    localStorage.clear();
+    const { Snd, Music, game } = Splitsky, M = window.M = { log: [] }, note = Music.note;
+    Music.note = function (k, track, n, hurry) { M.log.push({ t: k.t, now: k.ac.currentTime, track, n, hurry }); return note.call(this, k, track, n, hurry); };
+    M.peak = ms => new Promise(done => {
+      const an = Snd.ac.createAnalyser(), buf = new Float32Array(an.fftSize = 8192), end = performance.now() + ms; let p = 0;
+      Snd.g.out.connect(an);
+      (function step() { an.getFloatTimeDomainData(buf); for (const x of buf) p = Math.max(p, Math.abs(x)); performance.now() < end ? setTimeout(step, 40) : (Snd.g.out.disconnect(an), done(+p.toFixed(4))); })();
+    });
+    M.hear = async (ms = 700) => { await new Promise(r => setTimeout(r, 250)); M.log.length = 0; const p = await M.peak(ms); return { p, n: M.log.length, track: Music.track }; };
+    // a quiet field: one frozen ball far outside, so only the music can be heard
+    M.quiet = (lv = 0) => { Splitsky.loadLevel(lv, false); Splitsky.setState('playing'); game.balls = [Splitsky.makeBall(0, -1000, 1, 200)]; game.balls[0].vx = 0; game.balls[0].vy = 0; game.items = []; game.plats = []; game.shots = []; game.freezeT = 0; game.time = 60; game.player.invuln = 999; Snd.lastAt = {}; };
+    M.sfx = () => { Snd.lastAt = {}; return Snd.play('life'); };
+  });
+  check('music: on by default', await A(() => Splitsky.Music.on && Splitsky.Snd.on && !Splitsky.Snd.muted));
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft');
+  await page.waitForFunction(() => Splitsky.Snd.ac.currentTime > 0.3, { timeout: 15000 });
+  const title = await A(() => M.hear(900));
+  check('music: title theme after the first key', title.track === 'title' && title.p > 0.003 && title.n > 0, JSON.stringify(title));
+  await page.keyboard.press('Enter');
+  await A(() => M.quiet(0));
+  const play = await A(() => M.hear());
+  check('music: game version while playing', play.track === 'game' && play.p > 0.003, JSON.stringify(play));
+  await A(() => M.quiet(7)); await sleep(100);
+  check('music: tenser version in late levels', await A(() => Splitsky.Music.track) === 'late');
+
+  // schedule: even grid across the loop start, always ahead of the clock
+  const grid = await A(async () => {
+    M.quiet(0); await new Promise(r => setTimeout(r, 200));
+    Splitsky.Music.n = Splitsky.LOOP - 4; M.log.length = 0;
+    await new Promise(r => setTimeout(r, 1800));
+    const L = M.log.slice(), st = Splitsky.Music.stepLen('game', false);
+    return { n: L.map(e => e.n), off: Math.max(...L.slice(1).map((e, i) => Math.abs(e.t - L[i].t - st))), late: L.filter(e => e.t < e.now).length };
+  });
+  const wrapAt = grid.n.indexOf(0);
+  check('music: loop start is on the beat, notes are scheduled ahead', wrapAt === 4 && grid.off < 1e-6 && grid.late === 0, JSON.stringify(grid));
+  const stall = await A(async () => {
+    M.log.length = 0; const end = performance.now() + 900; while (performance.now() < end); // main thread blocked
+    await new Promise(r => setTimeout(r, 300));
+    const burst = {}; M.log.forEach(e => { const k = e.now.toFixed(3); burst[k] = (burst[k] || 0) + 1; });
+    return { late: M.log.filter(e => e.t < e.now).length, max: Math.max(...Object.values(burst)) };
+  });
+  check('music: no burst of late notes after a stall', stall.late === 0 && stall.max <= 3, JSON.stringify(stall));
+  const hurry = await A(async () => { Splitsky.game.time = 9.5; await new Promise(r => setTimeout(r, 200)); const a = M.log[M.log.length - 1].hurry; M.quiet(0); await new Promise(r => setTimeout(r, 400)); return [a, M.log[M.log.length - 1].hurry]; });
+  check('music: speeds up in the last 10 seconds only', hurry[0] === true && hurry[1] === false, hurry.join());
+  const frz = await A(async () => { const f = () => Math.round(Splitsky.Snd.g.tone.frequency.value); Splitsky.game.freezeT = 5; await new Promise(r => setTimeout(r, 500)); const a = f(); Splitsky.game.freezeT = 0; await new Promise(r => setTimeout(r, 1000)); return [a, f()]; });
+  check('music: muffled during time stop, clear again after', frz[0] < 1200 && frz[1] > 10000, frz.join(' -> ') + ' Hz');
+  const duck = await A(async () => { M.quiet(0); await new Promise(r => setTimeout(r, 500)); const v = () => Splitsky.Snd.g.music.gain.value; const a = v(); M.sfx(); await new Promise(r => setTimeout(r, 200)); const b = v(); await new Promise(r => setTimeout(r, 2000)); return [a, b, v()].map(x => +x.toFixed(2)); });
+  check('music: steps back for important sounds', duck[0] > 0.9 && duck[1] < 0.6 && duck[2] > 0.9, duck.join(' -> '));
+
+  // ends of a level: music gives way
+  for (const s of ['clear', 'timeup', 'gameover', 'victory']) {
+    const r = await A(async s => { M.quiet(0); await new Promise(r => setTimeout(r, 150)); const was = Splitsky.Music.track; Splitsky.setState(s); await new Promise(r => setTimeout(r, 60)); M.log.length = 0; await new Promise(r => setTimeout(r, 250)); return [was, Splitsky.Music.track, M.log.length]; }, s);
+    check('music: stops for ' + s, r[0] === 'game' && r[1] === null && r[2] === 0, r.join());
+  }
+
+  // pause and background
+  await A(() => { M.quiet(0); Splitsky.Music.n = 100; }); await sleep(400);
+  await page.keyboard.press('p'); await sleep(900);
+  const pz = await A(async () => ({ ...(await M.hear()), at: Splitsky.Music.n }));
+  check('music: silent while paused', pz.p === 0 && pz.n === 0, JSON.stringify(pz));
+  await page.keyboard.press('p'); await sleep(200);
+  const rs = await A(async () => { const first = M.log[0]; return { first: first && first.n, ...(await M.hear()) }; });
+  check('music: resumes at the bar where it was paused', rs.p > 0.003 && rs.first === 96, JSON.stringify(rs));
+  const hide = h => A(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+  await A(() => Splitsky.setState('title')); await sleep(400);
+  await hide(true); await sleep(200);
+  const bg = await A(async () => { M.log.length = 0; await new Promise(r => setTimeout(r, 400)); return [Splitsky.Snd.ac.state, Splitsky.Music.track, M.log.length].join(); });
+  await hide(false); await sleep(300);
+  const fg = await A(() => M.hear(900));
+  check('music: stops in the background and returns', bg === 'suspended,,0' && fg.p > 0.003 && fg.track === 'title', bg + ' ' + JSON.stringify(fg));
+
+  // ---- 3. switches
+  const click = id => A(id => document.getElementById(id).dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true })), id);
+  const st = () => A(async () => { const S = Splitsky, ls = k => String(localStorage.getItem('splitsky.' + k)); for (let i = 0; i < 4; i++) await new Promise(r => requestAnimationFrame(r)); await new Promise(r => setTimeout(r, 120)); return [S.Music.track ? 'M' : '-', M.sfx() ? 'S' : '-', ls('music'), ls('sfx'), ls('muted'), document.getElementById('sMusic').textContent.slice(-1), document.getElementById('sSfx').textContent.slice(-1)].join(' '); });
+  const is = async (name, want) => { const r = await st(); check(name, r === want, r); };
+  await A(() => { localStorage.clear(); }); await click('bSet');
+  await click('sMusic'); await is('music off alone: effects still play', '- S false null null 關 開');
+  await click('sMusic'); await click('sSfx'); await is('effects off alone: music still plays', 'M - true false null 開 關');
+  await sleep(1500);
+  const only = await A(async () => { Splitsky.Snd.lastAt = {}; for (const n in Splitsky.SFX) Splitsky.Snd.play(n, n === 'block' ? 'plat' : 1); return M.hear(900); });
+  check('effects off: music is what you hear', only.p > 0.003 && only.p < 0.3, JSON.stringify(only));
+  await page.keyboard.press('m');
+  const q = await A(async () => { await new Promise(r => setTimeout(r, 200)); return M.peak(500); });
+  check('M key: output is zero', q === 0, 'peak ' + q);
+  await is('M key mutes everything and keeps both switches', '- - true false true 關 關');
+  await page.keyboard.press('m'); await click('bSet'); await is('M key again: back to music only', 'M - true false false 開 關');
+  await click('sMusic'); await is('both off', '- - false false false 關 關');
+  await page.keyboard.press('m'); await click('bSet'); await is('M key with both off turns both on', 'M S true true false 開 開');
+
+  // ---- 4. saved settings, including those from before the music existed
+  const boot = async saved => { await A(s => { localStorage.clear(); for (const k in s) localStorage.setItem('splitsky.' + k, s[k]); }, saved); await page.reload(); await page.keyboard.press('ArrowRight'); await sleep(500); return A(() => { const S = Splitsky; return [S.Music.track ? 'M' : '-', S.Snd.play('life') ? 'S' : '-', S.Snd.g.out.gain.value].join(' '); }); };
+  const old1 = await boot({ muted: 'true' });
+  check('old muted setting: music and effects stay silent', old1 === '- - 0', old1);
+  await page.keyboard.press('m'); await sleep(300);
+  check('old muted setting: M turns both on', await A(() => Splitsky.Music.track === 'title' && Splitsky.Snd.play('life')));
+  const old2 = await boot({ muted: 'true' });
+  await click('bSet'); await click('sMusic'); await sleep(200);
+  const one = await A(() => [Splitsky.Music.track, Splitsky.Snd.muted, Splitsky.Snd.on].join());
+  check('old muted setting: music can be turned on by itself', old2 === '- - 0' && one === 'title,false,false', one);
+  const o3 = await boot({ muted: 'false' }), o4 = await boot({ music: 'false' }), o5 = await boot({ sfx: 'false' });
+  check('saved switches survive a reload', o3 === 'M S 1' && o4 === '- S 1' && o5 === 'M - 1', [o3, o4, o5].join(' | '));
+
+  // ---- 5. cost: scheduling must be a tiny part of a 16.7 ms frame
+  const cost = await A(async () => {
+    const { Music, Snd } = Splitsky, tick = Music.tick; let sum = 0, n = 0, max = 0;
+    Splitsky.loadLevel(9, false); Splitsky.setState('playing'); Splitsky.game.player.invuln = 999; Splitsky.game.time = 9; Music.on = true;
+    Music.tick = function () { const a = performance.now(); tick.call(this); const d = performance.now() - a; sum += d; n++; max = Math.max(max, d); };
+    await new Promise(r => setTimeout(r, 3000)); Music.tick = tick;
+    return { avg: +(sum / n).toFixed(3), max: +max.toFixed(2), n };
+  });
+  check('music: scheduling costs under 1 ms per frame', cost.n > 20 && cost.avg < 1, JSON.stringify(cost));
+  check('no JS errors (music)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+
 async function audioSuite(browser) {
   const page = await browser.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -130,7 +307,7 @@ async function audioSuite(browser) {
 
   // ---- 2. events -> sounds, on simulated time so that throttling is deterministic
   await A(() => {
-    localStorage.clear();
+    localStorage.clear(); Splitsky.Music.on = false; // effects only; musicSuite covers the music
     const { Snd, game: g, update } = Splitsky, T = window.T = { log: [], t: 1000, real: Snd.clock };
     Snd.onPlay = (n, a, ok) => T.log.push({ n, a, ok, t: Snd.clock() });
     T.sim = on => { Snd.clock = on ? () => T.t : T.real; Snd.lastAt = {}; Snd.live = []; };
@@ -495,7 +672,14 @@ async function audioSuite(browser) {
   await page.mouse.move(cvr.x + 100, cvr.y + 300); await page.mouse.down(); await page.mouse.move(cvr.x + 400, cvr.y + 300, { steps: 6 }); await page.mouse.up();
   await sleep(300);
   check('desktop: mouse drag/click does not move or fire', await page.evaluate(x => Math.abs(Splitsky.game.player.x - x) < 1 && Splitsky.game.shots.length === 0, dx0));
-  check('desktop: no touch settings button, keyboard hint shown', await page.evaluate(() => getComputedStyle(document.getElementById('bSet')).display === 'none' && getComputedStyle(document.getElementById('hint')).display !== 'none'));
+  check('desktop: no settings button while playing, keyboard hint shown', await page.evaluate(() => getComputedStyle(document.getElementById('bSet')).display === 'none' && getComputedStyle(document.getElementById('hint')).display !== 'none'));
+  await page.evaluate(() => Splitsky.setState('title')); await sleep(100);
+  await page.click('#bSet'); await sleep(100);
+  await page.screenshot({ path: OUT + '/desktop-settings.png' });
+  const dset = await page.evaluate(() => { const vis = s => [...document.querySelectorAll('#settings ' + s)].filter(e => e.offsetParent).length; return { sound: vis('#sMusic') + vis('#sSfx'), touch: vis('.tch') + vis('.modes') }; });
+  check('desktop: settings show the sound switches only', dset.sound === 2 && dset.touch === 0, JSON.stringify(dset));
+  await page.keyboard.press('Escape');
+  check('desktop: Esc closes settings', await page.evaluate(() => !document.getElementById('settings').classList.contains('open') && Splitsky.game.state === 'title'));
   check('no JS errors (desktop)', errors.length === 0, errors.join(' | '));
 
   }
@@ -551,10 +735,12 @@ async function audioSuite(browser) {
   await tapEl('#sDragP');
   check('drag sensitivity + saves', await G(() => Splitsky.ctl.dragSens) === sens0 + 0.25 && await G(() => localStorage.getItem('splitsky.dragSens')) === String(sens0 + 0.25));
   await tapEl('#sDragM');
-  const mutedBefore = await G(() => localStorage.getItem('splitsky.muted'));
-  await tapEl('#sMute');
-  check('mute toggle in settings', await G(() => localStorage.getItem('splitsky.muted')) !== mutedBefore);
-  await tapEl('#sMute');
+  await tapEl('#sMusic');
+  const sw1 = await G(() => [Splitsky.Music.on, Splitsky.Snd.on, localStorage.getItem('splitsky.music')].join());
+  await tapEl('#sMusic'); await tapEl('#sSfx');
+  const sw2 = await G(() => [Splitsky.Music.on, Splitsky.Snd.on, localStorage.getItem('splitsky.sfx')].join());
+  await tapEl('#sSfx');
+  check('music and effects have separate switches in settings', sw1 === 'false,true,false' && sw2 === 'true,false,false', sw1 + ' | ' + sw2);
   await tapEl('#sClose');
   check('settings panel closes', await G(() => !document.getElementById('settings').classList.contains('open') && Splitsky.game.state === 'title'));
 
@@ -739,6 +925,7 @@ async function audioSuite(browser) {
 
   }
   if (suite === 'all' || suite === 'audio') await audioSuite(browser);
+  if (suite === 'all' || suite === 'music') await musicSuite(browser);
   await browser.close();
   const fails = results.filter(r => r[0] === 'FAIL');
   console.log(`\n${results.length - fails.length}/${results.length} passed`);
