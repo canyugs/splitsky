@@ -558,12 +558,12 @@ async function audioSuite(browser) {
   await swipe(100, 190, zy, 8, true);
   await sleep(500);
   let mx1 = await G(() => Splitsky.game.player.x);
-  const heldFire = await G(() => Splitsky.game.shots.length > 0 || Splitsky.game.player.cd > 0);
+  const heldShots = await shots(); // counted while the finger is still down
   await touchAt('touchEnd', []); await sleep(120);
   const s1 = await shots();
   const expect = 90 * 600 / L.cv.w * 1.5;
   check('drag: swipe right moves the robot by the relative distance', mx1 - mx0 > expect * 0.8 && mx1 - mx0 < expect * 1.2, `moved ${(mx1 - mx0).toFixed(0)} expected ~${expect.toFixed(0)}`);
-  check('drag: holding the finger auto-fires', heldFire && s1 >= 1, 'shots=' + s1);
+  check('drag: holding the finger auto-fires', heldShots >= 1, `shots while held=${heldShots}, total=${s1}`);
   await sleep(400);
   check('drag: release stops firing', await shots() === s1);
   mx0 = await G(() => Splitsky.game.player.x);
