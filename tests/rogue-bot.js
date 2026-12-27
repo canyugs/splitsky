@@ -10,9 +10,15 @@ module.exports = function installBot() {
     const look = R.o.casual ? 0.45 : 0.55;
     const p = G.player, slow = G.run.slowT > 0 ? 0.45 : 1, sp = 240 * [1, 1.05, 1.12][G.run.ups.swift || 0], W = S.getW(), solid = G.run.ups.pierce ? [] : G.plats;
     const speed = G.freezeT > 0 ? 0 : S.DIFFS[G.diff].speed * slow * (G.run.shop ? S.shopSpeed(G.run.room) : 1);
+    // what a player sees as well: where the platform is going, and whether the wind blows
+    const plats = [], wind = [], ps = G.plats.map(q => ({ ...q }));
+    for (let i = 0; i < N; i++) { plats.push(ps.map(q => ({ ...q }))); S.stepPlats(ps, speed ? DT * slow : 0); wind.push(G.run.shop ? S.windAt(G.run.clock + i * DT * slow).push : 0); }
     const path = G.balls.map(b => { // where each ball will be
-      const c = { ...b, hitT: 0 }, out = [];
-      for (let i = 0; i < N; i++) { out.push([c.x, c.y]); if (speed) { S.stepBall(c, DT * speed / 2, G.plats); S.stepBall(c, DT * speed / 2, G.plats); } }
+      const c = { ...b, hitT: 0, slowX: 0, aim: b.aim && { ...b.aim }, pull: b.pull && { ...b.pull } }, out = [];
+      for (let i = 0; i < N; i++) {
+        out.push([c.x, c.y]);
+        if (speed) for (let k = 0; k < 2; k++) S.stepRunBall(c, DT * speed / 2, DT * slow / 2, plats[i], wind[i]);
+      }
       return out;
     });
     const safeFor = (xAt, from) => { // seconds until something touches the player
@@ -29,7 +35,7 @@ module.exports = function installBot() {
     let want = p.x, cost = 1e9;
     G.balls.forEach((b, j) => {
       const i = Math.min(N - 1, Math.round((432 - b.y) / 780 / DT + Math.abs(b.x - p.x) / sp / DT * 0.6)), [x, y] = path[j][Math.max(0, i)];
-      const hid = solid.some(q => x > q.x - 3 && x < q.x + q.w + 3 && q.y > y) ? 400 : 0, c = Math.abs(x - p.x) + (FLOOR - y) * 0.25 + hid;
+      const hid = solid.some(q => x > q.x - 3 && x < q.x + q.w + 3 && q.y > y) ? 400 : 0, c = Math.abs(x - p.x) + (FLOOR - y) * 0.25 + hid + (b.kind === 'shell' && !G.run.ups.pierce ? 60 : 0) - (b.aim && b.aim.wait > 0 ? 60 : 0); // a shell takes longer, a ball about to dive stands still
       if (c < cost) { cost = c; want = x; }
     });
     want += R.noise;

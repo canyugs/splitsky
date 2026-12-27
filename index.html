@@ -195,7 +195,7 @@
     <header><h2>怎麼玩</h2><button class="btn small" id="hClose" aria-label="關閉說明" title="關閉（Esc）"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <p>打中球會一分為二，打到最小才會消失。時間內清光所有球就過關，別被球碰到。</p>
     <p class="more"><b>強化闖關</b>：連闖 6 間，每清一間選一個強化，命用完就重來。</p>
-    <p class="more"><b>越打越多</b>：從 1 顆球開始，每關多 1 顆。打球賺金幣，過關後到商店買道具和能力。</p>
+    <p class="more"><b>越打越多</b>：從 1 顆球開始，每關多 1 顆。打球賺金幣，過關後到商店買道具和能力。第 5 關起會出現有特殊規則的球和場地。</p>
     <p class="more"><b>閃避</b>（強化闖關，或在商店買到）：<span class="tch">手指往上快滑</span><span class="dsk">按 Shift 或 ↓</span>，翻滾時不會受傷。</p>
     <div class="cols">
       <div><h3>道具</h3><ul id="helpItems"></ul></div>
@@ -368,6 +368,9 @@ const SFX = {
   offer:      { pri: 1, gap: 0.2, max: 1, len: 0.5, fn: k => seq(k, [440, 587, 880], 0.09, 0.26, 'sine', 0.2) },
   pick:       { pri: 1, gap: 0.1, max: 1, len: 0.4, fn: k => { seq(k, [587, 784, 1175], 0.07, 0.2, 'triangle', 0.2); tone(k, 1760, 0.3, 'sine', 0.08, null, 0.16); } },
   // shop mode
+  shell:      { pri: 1, gap: 0.05, max: 2, len: 0.16, fn: k => { noise(k, 0.1, 0.24, 3400, 900); tone(k, 1240, 0.14, 'triangle', 0.16, 700); tone(k, 1870, 0.08, 'sine', 0.08); } },
+  dive:       { pri: 1, gap: 0.2, max: 1, len: 0.5, fn: k => { [0, 0.16].forEach(d => tone(k, 520, 0.1, 'triangle', 0.24, 700, d)); tone(k, 1000, 0.2, 'triangle', 0.18, 420, 0.32); } },
+  wind:       { pri: 1, gap: 0.5, max: 1, len: 0.6, fn: (k, on) => noise(k, on ? 0.6 : 0.3, on ? 0.2 : 0.13, on ? 500 : 900, on ? 1500 : 1300) },
   buy:        { pri: 1, gap: 0.05, max: 2, len: 0.4, fn: k => { seq(k, [1175, 1568], 0.07, 0.12, 'triangle', 0.2); tone(k, 2349, 0.3, 'sine', 0.1, null, 0.14); } },
   deny:       { pri: 1, gap: 0.1, max: 1, len: 0.3, fn: k => [0, 0.13].forEach(d => tone(k, 208, 0.11, 'square', 0.12, 175, d)) },
   // interface
@@ -580,7 +583,8 @@ function setWorldWidth(nw) {
   const k = nw / W; W = nw;
   const fitBall = b => { const r = SIZES[b.s].r; b.x = clamp(b.x * k, r, W - r); };
   game.balls.forEach(fitBall); game.demo.forEach(fitBall);
-  for (const p of game.plats) { p.x *= k; p.w *= k; }
+  for (const b of game.balls) for (const o of [b.aim, b.pull]) if (o) o.x *= k;
+  for (const p of game.plats) { p.x *= k; p.w *= k; if (p.sp) { p.x0 *= k; p.x1 *= k; p.sp *= k; } }
   for (const o of [...game.items, ...game.shots, ...game.parts, ...game.texts]) o.x *= k;
   if (game.player) game.player.x = clamp(game.player.x * k, 17, W - 17);
   if (game.run) for (const o of [...game.run.trails, ...game.run.fx, ...game.run.queue]) for (const c of ['x', 'x0', 'x1']) if (o[c] !== undefined) o[c] *= k;
@@ -678,6 +682,8 @@ function loadLevel(i, keepPlayer) {
   const k = W / BASE_W;
   game.balls = L.balls.map(b => makeBall(b[0], b[1] * k, b[2], b[3]));
   game.plats = L.plats.map(p => ({ x: p[0] * k, y: p[1], w: p[2] * k, h: p[3] }));
+  if (L.move) Object.assign(game.plats[0], { x0: MOVER.x0 * k, x1: MOVER.x1 * k, sp: MOVER.speed * k * L.move });
+  L.balls.forEach((b, i) => { if (b[4]) { game.balls[i].kind = b[4]; game.balls[i].over = !!b[6]; if (b[4] === 'link') game.balls[i].link = game.balls[b[5]]; } });
   game.shots = []; game.items = []; game.parts = []; game.texts = [];
   game.time = game.timeMax = Math.ceil(L.time * D().time); game.freezeT = 0;
   const old = game.player;
@@ -686,6 +692,7 @@ function loadLevel(i, keepPlayer) {
   game.bonusMax = 0;
   buildBg(game.run ? (game.run.seed + i) % THEMES.length : i);
   if (game.run) enterRoom();
+  if (game.run) { game.run.wind = !!L.wind; game.run.clock = 0; game.run.diveT = diveGap(DIVE.first, game.run.room); }
   setState('ready'); Snd.play('ready');
 }
 function setState(s) { game.state = s; game.stateT = 0; fireQueued = false; }
@@ -1053,6 +1060,7 @@ function bounced(b, nx, ny) {
   if (game.state === 'playing' && b.hitT > 0.1) Snd.play('bounce', b.s, 1 / Math.sqrt(1 + game.balls.length / 6));
   markHit(b, nx, ny);
 }
+const hopV = b => bounceV(b.s) * (b.kind === 'beat' ? BEAT[b.beat = ((b.beat || 0) + 1) % BEAT.length] : 1); // speed after a bounce
 function collideBallPlat(b, p) {
   const r = SIZES[b.s].r;
   const px = clamp(b.x, p.x, p.x + p.w), py = clamp(b.y, p.y, p.y + p.h);
@@ -1072,7 +1080,7 @@ function collideBallPlat(b, p) {
   }
   bounced(b, nx, ny);
   if (Math.abs(ny) >= Math.abs(nx)) {
-    if (ny < 0) b.vy = -bounceV(b.s); else b.vy = Math.abs(b.vy) * 0.9 + 20;
+    if (ny < 0) b.vy = -hopV(b); else b.vy = Math.abs(b.vy) * 0.9 + 20;
   } else {
     b.vx = nx > 0 ? Math.abs(b.vx) : -Math.abs(b.vx);
   }
@@ -1083,7 +1091,7 @@ function stepBall(b, dt, plats, w = W) {
   b.rot += b.vx * dt / r;
   if (b.x - r < 0) { b.x = r; b.vx = Math.abs(b.vx); bounced(b, 1, 0); }
   if (b.x + r > w) { b.x = w - r; b.vx = -Math.abs(b.vx); bounced(b, -1, 0); }
-  if (b.y + r > FLOOR) { b.y = FLOOR - r; b.vy = -bounceV(b.s); bounced(b, 0, -1); }
+  if (b.y + r > FLOOR) { b.y = FLOOR - r; b.vy = -hopV(b); bounced(b, 0, -1); }
   if (b.y - r < CEIL) { b.y = CEIL + r; b.vy = Math.abs(b.vy); bounced(b, 0, 1); }
   for (const p of plats) collideBallPlat(b, p);
 }
@@ -1212,7 +1220,7 @@ function update(dt) {
   if (st === 'title') { updateDemo(dt); return; }
   if ((st === 'gameover' || st === 'victory') && game.newBest && game.stateT >= 1.4 && game.stateT - dt < 1.4) Snd.play('best');
   if (st === 'paused' || st === 'gameover' || st === 'victory') return;
-  if (st === 'ready') { updatePlayer(dt, false); if (game.stateT > 1.6) { setState('playing'); Snd.play('go'); if (game.run) game.run.rollHint = false; } return; }
+  if (st === 'ready') { updatePlayer(dt, false); if (game.stateT > readyTime()) { setState('playing'); Snd.play('go'); if (game.run) game.run.rollHint = false; } return; }
   if (st === 'clear') {
     // tally bonus into score
     if (game.bonus > 0 && game.stateT > 0.6) {
@@ -1225,7 +1233,7 @@ function update(dt) {
     if (game.stateT > (game.run ? 2.4 : 5)) nextLevel();
     return;
   }
-  if (st === 'timeup') { if (game.stateT > 2) { if (game.lives <= 0) { saveBest(); setState('gameover'); Snd.play('over'); } else { if (inShop()) { game.run.earned -= game.run.coins - game.run.coinsAt; game.run.coins = game.run.coinsAt; game.run.retry = true; } loadLevel(game.level, true); } } return; }
+  if (st === 'timeup') { if (game.stateT > 2) { if (game.lives <= 0) { saveBest(); setState('gameover'); Snd.play('over'); } else { if (inShop()) { game.run.earned -= game.run.coins - game.run.coinsAt; game.run.coins = game.run.coinsAt; game.run.retry = game.run.told = true; } loadLevel(game.level, true); } } return; }
 
   // playing
   const p = game.player;
@@ -1255,7 +1263,9 @@ function update(dt) {
     else if (f > 1 && Math.ceil(f * 2) !== Math.ceil(was * 2)) Snd.play('freezeTick', Math.ceil(f * 2) % 2 === 0);
   } else {
     const sp = D().speed * (inShop() ? shopSpeed(game.run.room) : 1), sub = Math.ceil(3 * sp + 0.5), h = dt * sp * slow / sub;
-    for (let k = 0; k < sub; k++) for (const b of game.balls) if (game.run) stepRunBall(b, h); else stepBall(b, h, game.plats);
+    if (inShop()) stepField(dt * slow);
+    const wind = inShop() ? windAt(game.run.clock).push : 0;
+    for (let k = 0; k < sub; k++) for (const b of game.balls) if (game.run) stepRunBall(b, h, dt * slow / sub, game.plats, wind); else stepBall(b, h, game.plats);
   }
   for (const b of game.balls) b.hitT += dt;
 
@@ -1373,10 +1383,7 @@ const UPS = {
 const UP_IDS = Object.keys(UPS);
 const upMax = id => SHOP_UPS[id].lv.length;
 const has = id => game.run ? game.run.ups[id] || 0 : 0;
-const upVal = (id, key) => {
-  const v = UPS[id][key][has(id) - 1], f = fxPower();
-  return f === 1 ? v : key === 'r' || key === 't' ? v * f : key === 'cd' ? 1 - (1 - v) * f : id === 'combo' || id === 'pierce' ? Math.max(1, Math.round(v * f)) : v;
-};
+const upVal = (id, key) => UPS[id][key][has(id) - 1];
 const DODGE = { roll: 0.28, speed: 620, safe: 0.36, cd: 1.6 };
 const CHAIN = { depth: 2, queue: 24, perFrame: 4, delay: 0.07, targets: 3, safe: 0.25 }; // limits for effects that trigger effects
 const MAX_PARTS = 200;
@@ -1405,7 +1412,7 @@ function roomFault(L, startOnly) {
       }
     }
     if (plats.reduce((a, p) => a + p.w, 0) > w * 0.5) return 'too much cover';
-    const balls = L.balls.map(([s, x, d, y]) => ({ s, x: x * k, y: y || CEIL + SIZES[s].r + 30, vx: d * SIZES[s].vx, vy: 0, rot: 0, hitT: 0 }));
+    const balls = L.balls.map(([s, x, d, y, kind]) => ({ kind, s, x: x * k, y: y || CEIL + SIZES[s].r + 30, vx: d * SIZES[s].vx, vy: 0, rot: 0, hitT: 0 }));
     for (const b of balls) {
       const r = SIZES[b.s].r;
       if (b.x < r || b.x > w - r) return 'ball outside';
@@ -1413,7 +1420,8 @@ function roomFault(L, startOnly) {
       if (Math.abs(b.x - w / 2) < 110) return 'ball above the player';
     }
     // the first 1.5 seconds at the highest speed: nobody standing at the start may be hit
-    for (let t = 0; t < 1.5; t += 1 / 120) for (const b of balls) {
+    if (L.move) Object.assign(plats[0], { x0: MOVER.x0 * k, x1: MOVER.x1 * k, sp: MOVER.speed * k * L.move });
+    for (let t = 0; t < 1.5; t += 1 / 120, stepPlats(plats, 1 / 120)) for (const b of balls) {
       stepBall(b, 1.3 / 120, plats, w);
       if (circleRect(b.x, b.y, SIZES[b.s].r + 14, w / 2 - 15, FLOOR - 38, 30, 38)) return 'unsafe start';
     }
@@ -1531,9 +1539,24 @@ function hitBall(b, depth, src, shot) {
   let drop = 1;
   if (src === 'beam') R.hits++;
   if (src === 'beam' && has('heavy') && R.hits % upVal('heavy', 'n') === 0) {
-    drop = 2; Snd.play('heavy'); addFx({ kind: 'blast', x: b.x, y: b.y, r: SIZES[b.s].r + 16, col: UPS.heavy.col }); popText(b.x, b.y - SIZES[b.s].r - 16, '重擊！', UPS.heavy.col);
+    drop = 2; Snd.play('heavy'); addFx({ kind: 'blast', x: b.x, y: b.y, r: SIZES[b.s].r + 16, col: UPS.heavy.col }); if (!b.link) popText(b.x, b.y - SIZES[b.s].r - 16, '重擊！', UPS.heavy.col);
+  }
+  if (b.kind === 'shell' || b.over) { // sparks and blasts bounce off; a shot opens it, and goes on into the ball if it pierces or is a heavy hit
+    if (src === 'chain') { b.pingT = 0.35; popText(b.x, b.y - SIZES[b.s].r - 6, '彈開', '#d5dcf0'); Snd.play('block', 'plat'); return; }
+    if (b.over) b.over = false; else b.kind = ''; b.by = shot; b.safe = CHAIN.safe; markHit(b, 0, -1); Snd.play('shell'); burst(b.x, b.y, '#d5dcf0', 9, 210);
+    if (drop === 1 && !(src === 'beam' && has('pierce'))) return;
+    popText(b.x, b.y - SIZES[b.s].r - 6, '貫穿', '#d5dcf0'); drop = 1;
+  }
+  const mate = b.link && b.link.link === b && game.balls.includes(b.link) ? b.link : null;
+  if (mate) { // the line breaks: it takes the force of a heavy hit, passes sparks and blasts on, and otherwise pulls the other ball here
+    b.link = mate.link = null; b.kind = mate.kind = '';
+    addFx({ kind: 'snap', x: b.x, y: b.y, x1: mate.x, y1: mate.y, col: '#ffffff' });
+    if (drop === 2) { drop = 1; popText(b.x, b.y - SIZES[b.s].r - 16, '線擋住重擊', '#ffffff'); }
+    if (src !== 'chain') { mate.pull = { x: b.x, t: 0.9 }; mate.vy = -bounceV(mate.s) * 0.9; mate.vx = Math.sign(b.x - mate.x || 1) * SIZES[mate.s].vx; }
   }
   const kids = popBall(i, drop);
+  if (b.kind === 'beat') for (const c of kids) c.kind = 'beat';
+  if (mate && src === 'chain') { hitBall(mate, depth, 'chain'); }
   for (const c of kids) { c.safe = CHAIN.safe; c.by = shot || b.by; if (has('gather')) { c.slowX = 1.5; c.vy *= 1.25; } }
   if (!kids.length && has('slow')) { if (R.slowT <= 0) Snd.play('slow'); R.slowT = Math.max(R.slowT, upVal('slow', 't')); }
   if (depth >= CHAIN.depth) return;
@@ -1575,6 +1598,9 @@ function stepRunShots(dt) {
     } else { s.hold -= dt; dead = s.hold <= 0; }
     if (!dead) for (const b of game.balls.slice()) {
       if (!touches(s, b) || !game.balls.includes(b)) continue;
+      if (s.hold !== undefined && b.aim && b.aim.wait <= 0) { // a diving ball breaks a wall of light
+        dead = true; popText(s.x, b.y - 20, '衝破', '#ffffff'); burst(s.x, b.y, UPS.wall.col, 8, 180); Snd.play('block', 'plat'); break;
+      }
       if (!s.hit) { s.hit = true; R.streak++; }
       hitBall(b, 0, 'beam', s);
       if (s.hold === undefined && s.pierce-- <= 0) { dead = true; break; }
@@ -1593,7 +1619,7 @@ function stepRun(dt) { // timers, waiting chain effects and afterimages
   const R = game.run;
   if (R.slowT > 0) R.slowT -= dt;
   if (R.mark > 0) R.mark -= dt;
-  for (const b of game.balls) if (b.safe > 0) b.safe -= dt;
+  for (const b of game.balls) { if (b.safe > 0) b.safe -= dt; if (b.pingT > 0) b.pingT -= dt; }
   for (const e of R.queue) e.t -= dt;
   for (let n = 0; n < CHAIN.perFrame && R.queue.length && R.queue[0].t <= 0; n++) runChain(R.queue.shift());
   for (const tr of R.trails) {
@@ -1602,17 +1628,24 @@ function stepRun(dt) { // timers, waiting chain effects and afterimages
   }
   R.trails = R.trails.filter(tr => tr.t > 0 && tr.n > 0);
 }
-function stepRunBall(b, dt) {
-  if (!(b.slowX > 0)) return stepBall(b, dt, game.plats);
+function stepRunBall(b, dt, real, plats, wind) { // dt: ball time, which runs faster at later levels. real: seconds of play
+  if (b.aim) return stepDive(b, real, plats);
+  if (b.kind === 'beat' && game.run.slowT > 0) dt /= 0.45; // keeps its own time
+  if (wind) b.x += wind * dt;
+  if (b.pull) { // drawn along by a broken line until it is there
+    const d = b.pull.x - b.x; b.pull.t -= dt; b.x += clamp(d, -260 * dt, 260 * dt);
+    if (Math.abs(d) < 12 || b.pull.t <= 0) b.pull = null;
+  }
+  if (!(b.slowX > 0)) return stepBall(b, dt, plats);
   const v = Math.abs(b.vx); b.slowX -= dt; b.vx *= 0.35; // gathered halves drift apart slowly at first
-  stepBall(b, dt, game.plats); b.vx = Math.sign(b.vx) * v;
+  stepBall(b, dt, plats); b.vx = Math.sign(b.vx) * v;
 }
 
 // ---------- shop mode (越打越多): level N opens with N balls, coins from popped balls are spent in a shop after every level ----------
 // Built on the roguelike run: game.run has shop: true, room = level number, and the same upgrades, bought instead of picked.
 // SHOP_ADD: size of the ball each level adds; after the list the last SHOP_LOOP entries repeat for ever.
 const SHOP_ADD = [2, 1, 1, 0, 1, 1, 0, 2, 0, 1, 0, 0, 1, 0, 0, 2, 0, 0, 1, 0], SHOP_LOOP = 8;
-const SHOP_PACE = { from: 0.8, full: 4, more: 0.1, max: 4 }; // ball speed: slower at first, normal at level full, then a little more every level
+const SHOP_PACE = { from: 0.8, full: 4, more: 0.1, max: 8 }; // ball speed: slower at first, normal at level full, then a little more every level
 const shopSpeed = n => n < SHOP_PACE.full ? SHOP_PACE.from + (1 - SHOP_PACE.from) * (n - 1) / (SHOP_PACE.full - 1) : Math.min(SHOP_PACE.max, 1 + SHOP_PACE.more * (n - SHOP_PACE.full));
 const SHOP_TIME = [32, 0.65]; // seconds: base + per ball that has to be popped, before the difficulty factor
 const SHOP_PLATS = [ // every 5th level uses the next one, the others are open
@@ -1622,11 +1655,8 @@ const COINS = { pop: 1, clear: 15, level: 1, time: 20 }; // per pop, per clear, 
 const SHOP_UPS = { ...UPS, // the upgrades of the roguelike mode, plus the dodge, which that mode has from the start
   roll: { name: '閃避', col: '#8df0c0', icon: 'M20 12a8 8 0 1 1-3-6.200M20 3v4h-4M9 12h6' },
 };
-// Without this a run that owns everything never ends. Up to level full all effects are as in the roguelike mode, later their reach and
-// duration shrink slowly while the balls grow in number. What the cards promise (which hit, how many beams) stays the same.
-const SHOP_FX = { full: 20, power: 1.5, guard: 3 }; // guard: the free shield comes every 3rd level
-const fxPower = () => !game.run.shop || game.run.room <= SHOP_FX.full ? 1 : (SHOP_FX.full / game.run.room) ** SHOP_FX.power;
-const guardAt = n => has('guard') > 0 && (!game.run.shop || n % SHOP_FX.guard === 0); // the free shield comes at level n
+const GUARD_EVERY = 3; // 護盾回充 gives its free shield at every 3rd level
+const guardAt = n => has('guard') > 0 && (!game.run.shop || n % GUARD_EVERY === 0); // the free shield comes at level n
 const SHOP_TEXT = { // one line on a phone: about 10 characters at most
   roll: ['翻滾時不會受傷'], combo: ['連續命中越射越快', '加速得更快'], swift: ['更快能再次閃避', '閃避更快，跑更快'], gather: ['分裂後的球聚在一起'],
   pierce: ['光束穿過平台和球', '一次穿過更多球'], slow: ['打破小球就全場變慢', '變慢的時間更長'], trail: ['閃避留影，球碰就破', '殘影留得更久'],
@@ -1657,17 +1687,96 @@ function shopBalls(seed, n) {
     for (let k = 0; k < 60 && (k < 14 || !best); k++) {
       const left = (i + (seed & 1)) % 2 === 0, x0 = r + 12 + Math.floor(rnd() * (240 - r)), b = [s, left ? x0 : BASE_W - x0, rnd() < 0.7 === left ? -1 : 1, CEIL + r + 12 + Math.floor(rnd() * 130)];
       const room = Math.min(200, ...c.balls.map(q => Math.hypot((q[1] - b[1]) * 0.75, q[3] - b[3]) - SIZES[q[0]].r - r));
-      if (room > top && [[], ...SHOP_PLATS].every(plats => startFault([b], plats) === '')) { best = b; top = room; }
+      if (room > top && [[], ...SHOP_PLATS].every(plats => startFault([b], plats) === '') && MOVER_AT.every(x => [-1, 1].every(d => startFault([b], moverAt(x), d) === ''))) { best = b; top = room; }
     }
     c.balls.push(best || [s, i % 2 ? 660 : 140, i % 2 ? 1 : -1, CEIL + r + 30]);
   }
   return c.balls.slice(0, n);
 }
 shopBalls.cache = { seed: null, balls: [] };
-function startFault(balls, plats) { return roomFault({ balls, plats }, true); }
+function startFault(balls, plats, move) { return roomFault({ balls, plats, move }, true); }
+// Special balls and changes of the field. Harder levels are about different balls, not only more of them. A special ball takes the
+// place of a plain one, so level N still opens with N balls. Each kind asks for another way of playing, and each has an ability
+// that is good against it and one that is not:
+//   shell  the first hit only opens it         good: pierce, heavy (through at once)    bad: arc, blast (bounce off)
+//   beat   bounces low, low, high              good: trail, wall (it is often low)      bad: slow (keeps its own time)
+//   link   hit one and the other is pulled to that place   good: arc, blast (hit both)  bad: heavy (the line takes the force)
+//   dive   stops, marks where the player is, then dives there   good: roll, slow        bad: wall (breaks through)
+const KINDS = { shell: '硬殼球', beat: '節奏球', link: '相連球', dive: '俯衝球' }, KIND_IDS = Object.keys(KINDS);
+const BEAT = [1.18, 0.62, 0.62]; // speed of the bounces, taken in turn from the second one on: low, low, high
+const DIVE = { first: 2.5, every: 2.8, wait: 0.9, speed: 620, above: 170 }; // seconds and px/s of play time. One ball at a time; the warning (wait) is the same at every level
+const diveGap = (t, n) => Math.max(t * 0.5, t * (1 - 0.02 * Math.max(0, n - 20))); // after level 20 the next one follows sooner
+const WIND = { calm: 4, warn: 1.4, blow: 3, push: 100 };
+const MOVER = { x0: 115, x1: 555, y: 300, w: 130, speed: 60 };
+const MOVER_AT = [MOVER.x0 + 60, MOVER.x1 - 60], moverAt = x => [[x, MOVER.y, MOVER.w, 14]]; // where it starts
+const SHOP_NEW = { // the level that brings something new, one short line, shown once
+  5: ['shell', '硬殼球：先打破殼，再打才會分裂'], 8: ['beat', '節奏球：低、低、高，看上面的長條'], 11: ['move', '平台會左右移動，也會擋住光束'],
+  14: ['link', '相連球：打一顆，另一顆會被拉過來'], 17: ['dive', '俯衝球：會撞向地上的圈，快離開'], 20: ['wind', '側風：箭頭閃過後，球會被吹走'],
+};
+const shopOver = n => n <= 20 ? 0 : Math.min(0.6, 0.1 + 0.02 * (n - 20)); // chance that another special ball also has a shell, in the mixes with shells
+const shopShare = n => n < 5 ? 0 : Math.min(0.9, 0.16 + 0.025 * (n - 5)); // part of the balls that is special
+const MIXES = [['shell', 'beat'], ['link', 'dive'], ['shell', 'link', 'dive'], ['beat', 'dive'], ['shell', 'beat', 'link'], ['shell', 'dive'], ['beat', 'link', 'dive'], ['shell', 'link'], ['beat', 'link'], ['shell', 'beat', 'dive'], KIND_IDS];
+const FIELDS = ['move', 'wind', 'plats', 'wind+move', 'open', 'wind+plats'];
+const turn = (list, seed, i) => { // the list in an order of its own for every run, again and again
+  const rnd = seeded(seed, 63, list.length), l = list.slice();
+  for (let k = l.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [l[k], l[j]] = [l[j], l[k]]; }
+  return l[i % l.length];
+};
+function shopField(seed, n) { return n > 20 ? turn(FIELDS, seed, n - 21) : n === 20 ? 'wind' : n === 11 || n === 13 || n === 16 || n === 18 ? 'move' : n % 5 ? 'open' : 'plats'; }
+function shopKinds(seed, n, balls, plats, move) { // which balls are special: [kind, index of the other ball of a pair] by index
+  const out = {}, rnd = seeded(seed, n, 62), fresh = SHOP_NEW[n] && KINDS[SHOP_NEW[n][0]] ? SHOP_NEW[n][0] : '';
+  const known = n > 20 ? turn(MIXES, seed, n - 21) : KIND_IDS.filter(k => k !== fresh && Object.keys(SHOP_NEW).some(l => +l < n && SHOP_NEW[l][0] === k));
+  const left = balls.map((b, i) => i); for (let k = left.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [left[k], left[j]] = [left[j], left[k]]; }
+  let todo = Math.max(1, Math.round(n * shopShare(n)));
+  const give = kind => {
+    if (kind === 'link') { if (left.length < 2) return false; const [i, j] = left.splice(0, 2); out[i] = ['link', j]; out[j] = ['link', i]; todo -= 2; return true; }
+    const at = left.findIndex(i => kind !== 'beat' || startFault([[...balls[i], kind]], plats, move) === ''); // low bounces must not reach the start either
+    if (at < 0) return false;
+    out[left.splice(at, 1)[0]] = [kind]; todo--; return true;
+  };
+  if (n < 5) return out;
+  if (fresh) { left.sort((i, j) => (balls[j][0] > 0) - (balls[i][0] > 0)); give(fresh); } // shown on a ball that is big enough to see it well
+  for (let i = Math.floor(rnd() * 4), miss = 0; todo > 0 && known.length && miss < 8; i++) if (!give(known[i % known.length])) miss++;
+  if (known.includes('shell')) for (const i in out) if (out[i][0] !== 'shell' && rnd() < shopOver(n)) out[i] = [out[i][0], out[i][1], true];
+  return out;
+}
+const extraHits = balls => balls.filter(b => b[4] === 'shell' || b[6]).length; // hits that open a shell
 function makeShopLevel(seed, n) {
-  const balls = shopBalls(seed, n), pops = balls.reduce((a, b) => a + popsOf(b[0]), 0);
-  return { name: '', time: SHOP_TIME[0] + SHOP_TIME[1] * pops, balls, plats: n % 5 ? [] : SHOP_PLATS[(n / 5 - 1) % SHOP_PLATS.length] };
+  const c = makeShopLevel.last; if (c && c.seed === seed && c.n === n) return c.L;
+  const field = shopField(seed, n), rnd = seeded(seed, n, 61);
+  const plats = field.includes('move') ? moverAt(MOVER_AT[rnd() < 0.5 ? 0 : 1]) : field.includes('plats') ? SHOP_PLATS[(n > 20 ? n : n / 5 - 1) % SHOP_PLATS.length] : [];
+  const move = field.includes('move') ? (rnd() < 0.5 ? 1 : -1) : 0, plain = shopBalls(seed, n), kinds = shopKinds(seed, n, plain, plats, move), balls = plain.map((b, i) => kinds[i] ? [...b, ...kinds[i]] : b);
+  const pops = balls.reduce((a, b) => a + popsOf(b[0]), 0) + extraHits(balls) * 2; // a shell costs a hit and the way back to the ball
+  const L = { name: '', time: SHOP_TIME[0] + SHOP_TIME[1] * pops, balls, plats, move, wind: field.includes('wind') };
+  makeShopLevel.last = { seed, n, L };
+  return L;
+}
+const intro = () => inShop() && !game.run.told && SHOP_NEW[game.run.room] || null, introKind = () => { const n = intro(); return n && KINDS[n[0]] ? n[0] : ''; };
+const readyTime = () => intro() ? 2.8 : 1.6; // time to read the line
+function windAt(clock) { // the side wind: calm, warning, blowing; from the other side every time
+  if (!game.run.wind) return { dir: 0, warn: false, push: 0 };
+  const all = WIND.calm + WIND.warn + WIND.blow, u = clock % all, dir = (Math.floor(clock / all) + game.run.seed + game.run.room) % 2 ? 1 : -1;
+  return { dir, u: u - WIND.calm, warn: u >= WIND.calm && u < WIND.calm + WIND.warn, push: u >= WIND.calm + WIND.warn ? dir * WIND.push : 0 };
+}
+function stepPlats(plats, dt) { for (const p of plats) if (p.sp) { p.x += p.sp * dt; if (p.x < p.x0) { p.x = p.x0; p.sp = Math.abs(p.sp); } else if (p.x > p.x1) { p.x = p.x1; p.sp = -Math.abs(p.sp); } } }
+function stepField(dt) { // moving platform, wind, and whose turn it is to dive
+  const R = game.run, was = windAt(R.clock);
+  stepPlats(game.plats, dt);
+  R.clock += dt;
+  const w = windAt(R.clock); if (w.warn && !was.warn || w.push && !was.push) Snd.play('wind', w.push ? 1 : 0);
+  if (game.balls.some(b => b.aim) || (R.diveT -= dt) > 0) return;
+  const up = game.balls.filter(b => b.kind === 'dive' && !b.pull && FLOOR - b.y - SIZES[b.s].r > Math.min(DIVE.above, SIZES[b.s].h * 0.85));
+  if (!up.length) return;
+  const b = up.reduce((a, c) => (c.dives || 0) < (a.dives || 0) ? c : a), r = SIZES[b.s].r;
+  b.dives = (b.dives || 0) + 1; b.aim = { x: clamp(game.player.x, r, W - r), wait: DIVE.wait }; R.diveT = diveGap(DIVE.every, R.room); Snd.play('dive');
+}
+function stepDive(b, dt, plats) {
+  const a = b.aim, r = SIZES[b.s].r;
+  if (a.wait > 0) { a.wait -= dt; return; }
+  const dx = a.x - b.x, dy = FLOOR - r - b.y, d = Math.hypot(dx, dy), v = DIVE.speed * dt;
+  if (d <= v) { b.x = a.x; b.y = FLOOR - r; b.vy = -bounceV(b.s); b.aim = null; bounced(b, 0, -1); return; }
+  b.x += dx / d * v; b.y += dy / d * v; b.vy = 0; b.rot += v / r;
+  for (const p of plats) if (circleRect(b.x, b.y, r, p.x, p.y, p.w, p.h)) { b.aim = null; collideBallPlat(b, p); return; }
 }
 function enterShopLevel() { // after loadLevel: what was bought for this level works once
   const R = game.run, p = game.player;
@@ -1762,7 +1871,7 @@ function reroll() {
 }
 function leaveShop() {
   if (!shopReady()) return false;
-  const R = game.run; R.stock = []; R.room++;
+  const R = game.run; R.stock = []; R.room++; R.told = false;
   loadLevel(R.room - 1, true); syncButtons();
   return true;
 }
@@ -1840,6 +1949,64 @@ function rr(x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
+// Special balls differ in shape, not only in colour. Marks have a least size, so they show on the smallest ball of a phone too.
+function drawKind(b, r) {
+  if (b.kind === 'shell' || b.over) { // eight-sided steel plate with a hole that shows the ball inside
+    const poly = q => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = b.rot * 0.5 + (i + 0.5) * Math.PI / 4; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); };
+    poly(r * 1.1 + 1.5); ctx.arc(0, 0, r * 0.4, 0, Math.PI * 2, true); ctx.fillStyle = b.pingT > 0 ? '#ffffff' : '#aab3cc'; ctx.fill('evenodd');
+    poly(r * 1.1 + 0.5); ctx.strokeStyle = '#f1f4ff'; ctx.lineWidth = Math.max(1.6, r * 0.07); ctx.stroke();
+    ctx.strokeStyle = '#39415f'; ctx.lineWidth = Math.max(1.6, r * 0.09); ctx.beginPath();
+    for (let i = 0; i < 4; i++) { const a = b.rot * 0.5 + i * Math.PI / 2; ctx.moveTo(Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.stroke();
+  }
+  if (b.kind === 'beat') { // rings, and three bars above: the next bounce is the bright one, its length is the height
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, r * 0.13);
+    for (const q of r > 14 ? [0.7, 0.32] : [0.5]) { ctx.beginPath(); ctx.arc(0, 0, r * q, 0, Math.PI * 2); ctx.stroke(); }
+    const next = (b.beat || 0) % 3, slow = game.run && game.run.slowT > 0;
+    for (let i = 0; i < 3; i++) {
+      const h = i < 2 ? 7 : 18, on = i === next;
+      ctx.fillStyle = 'rgba(10,13,30,0.8)'; ctx.fillRect(-15 + i * 10, -r - 6 - h, 10, h + 3);
+      ctx.fillStyle = on ? '#ffffff' : '#7f88b5'; ctx.fillRect(-13.5 + i * 10, -r - 4.5 - h, 7, h);
+    }
+    if (slow) { ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.arc(0, 0, r + 4, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); } // not slowed
+  } else if (b.kind === 'link') { // a clasp
+    const q = Math.max(6, r * 0.5); ctx.beginPath(); ctx.moveTo(0, -q); ctx.lineTo(q, 0); ctx.lineTo(0, q); ctx.lineTo(-q, 0); ctx.closePath();
+    ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = '#1d2340'; ctx.lineWidth = Math.max(1.5, r * 0.08); ctx.stroke();
+  } else if (b.kind === 'dive') { // fins and an arrow down
+    const hot = b.aim && b.aim.wait > 0 && Math.floor(b.aim.wait * 10) % 2 === 0;
+    ctx.fillStyle = hot ? '#ffffff' : '#ff9f43'; ctx.strokeStyle = '#1d2340'; ctx.lineWidth = Math.max(1.3, r * 0.06);
+    for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * r * 0.86, -r * 0.5); ctx.lineTo(d * (r + 7), -r - 5); ctx.lineTo(d * r * 0.25, -r * 0.96); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    const q = Math.max(7, r * 0.6); ctx.beginPath(); ctx.moveTo(-q, -q * 0.55); ctx.lineTo(q, -q * 0.55); ctx.lineTo(0, q * 0.95); ctx.closePath(); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.stroke();
+  }
+}
+// what belongs to the field: lines between balls, the place a ball dives to, the side wind
+function drawField(t) {
+  const R = game.run;
+  for (const b of game.balls) {
+    if (b.link && game.balls.indexOf(b) < game.balls.indexOf(b.link)) {
+      const o = b.link, mx = (b.x + o.x) / 2, my = (b.y + o.y) / 2 + 26;
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.quadraticCurveTo(mx, my, o.x, o.y);
+      ctx.strokeStyle = 'rgba(10,13,30,0.7)'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.setLineDash([9, 5]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (b.aim) {
+      const r = SIZES[b.s].r, hot = b.aim.wait > 0 ? 0.55 + 0.45 * Math.sin(b.aim.wait * 22) : 1;
+      ctx.globalAlpha = 0.45 + 0.55 * hot; ctx.strokeStyle = '#ff9f43'; ctx.lineWidth = 3; ctx.setLineDash([8, 7]);
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.aim.x, FLOOR - 4); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,159,67,0.3)'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.ellipse(b.aim.x, FLOOR - 2, r + 12, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+  const w = windAt(R.clock);
+  if (game.state === 'playing' && w.warn && Math.floor(w.u * 5) % 2 === 0) { // three arrows at the side it comes from
+    ctx.fillStyle = '#9fe3ff';
+    for (let i = 0; i < 3; i++) { const x = (w.dir > 0 ? 26 : W - 26) + w.dir * i * 24, y = 190; ctx.beginPath(); ctx.moveTo(x, y - 20); ctx.lineTo(x + w.dir * 17, y); ctx.lineTo(x, y + 20); ctx.closePath(); ctx.fill(); }
+    txt('側風', w.dir > 0 ? 50 : W - 50, 230, W < 700 ? 22 : 17, '#9fe3ff', 'center', 800);
+  } else if (w.push) {
+    ctx.strokeStyle = 'rgba(159,227,255,0.4)'; ctx.lineWidth = 2.5; ctx.beginPath();
+    for (let i = 0; i < 12; i++) { const q = (i * 173 + R.clock * 420) % (W + 120) - 60, x = w.dir > 0 ? q : W - q, y = 75 + i * 31; ctx.moveTo(x, y); ctx.lineTo(x - w.dir * (34 + i % 3 * 16), y); }
+    ctx.stroke();
+  }
+}
 function drawBall(b, frozen) {
   const S = SIZES[b.s], r = S.r, [base, light, dark] = BCOL[b.s];
   // floor shadow
@@ -1875,6 +2042,7 @@ function drawBall(b, frozen) {
   ctx.strokeStyle = light; ctx.globalAlpha = 0.7 * see; ctx.lineWidth = lw;
   ctx.beginPath(); ctx.arc(0, 0, r - lw / 2, 0, Math.PI * 2); ctx.stroke();
   ctx.globalAlpha = see;
+  if (b.kind) drawKind(b, r);
   if (frozen) {
     ctx.fillStyle = 'rgba(190,220,255,0.35)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(230,245,255,0.9)'; ctx.lineWidth = 1.5;
@@ -2039,11 +2207,18 @@ function draw(t) {
   if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0, W, H);
   // platforms
   for (const p of game.plats) {
+    if (p.sp) { // its rail
+      ctx.strokeStyle = 'rgba(190,200,255,0.45)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(p.x0, p.y + p.h / 2); ctx.lineTo(p.x1 + p.w, p.y + p.h / 2); ctx.stroke(); ctx.setLineDash([]);
+    }
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; rr(p.x + 2, p.y + 3, p.w, p.h, 5); ctx.fill();
     const g = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
     g.addColorStop(0, '#8f9ad1'); g.addColorStop(1, '#5a6399');
     ctx.fillStyle = g; rr(p.x, p.y, p.w, p.h, Math.min(5, p.w / 2, p.h / 2)); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(p.x + 3, p.y + 1.5, Math.max(0, p.w - 6), 1.5);
+    if (p.sp) { // where it is going
+      ctx.fillStyle = '#ffffff'; const d = Math.sign(p.sp), m = p.x + p.w / 2, y = p.y + p.h / 2;
+      for (const o of [-14, 0, 14]) { ctx.beginPath(); ctx.moveTo(m + o - d * 4, y - 5); ctx.lineTo(m + o + d * 5, y); ctx.lineTo(m + o - d * 4, y + 5); ctx.closePath(); ctx.fill(); }
+    }
   }
   // items
   for (const it of game.items) {
@@ -2053,12 +2228,14 @@ function draw(t) {
   if (game.run) drawRunBack();
   for (const s of game.shots) if (game.run) drawRunShot(s); else drawShot(s);
   const frozen = game.freezeT > 0;
+  if (inShop()) drawField(t);
   for (const b of game.balls) drawBall(b, frozen);
   if (inShop() && (game.state === 'ready' || game.run.mark > 0)) for (const b of game.balls) if (b.fresh) { // the ball this level added
     const r = SIZES[b.s].r + 9 + Math.sin(t * 9) * 3;
     ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.stroke();
-    txt('新', b.x, b.y + r + 14, W < 700 ? 22 : 17, '#ffd76a', 'center', 900);
+    if (!(game.state === 'ready' && introKind() && b.kind === introKind())) txt('新', b.x, b.y + r + 14, W < 700 ? 22 : 17, '#ffd76a', 'center', 900);
   }
+  if (game.state === 'ready' && introKind()) for (const b of game.balls) if (b.kind === introKind()) txt(KINDS[b.kind], clamp(b.x, 40, W - 40), b.y + SIZES[b.s].r + (b.fresh ? 26 : 16), W < 700 ? 22 : 17, '#ffffff', 'center', 900);
   if (game.player && game.state !== 'gameover' && game.state !== 'choose') drawPlayer(game.player, t);
   if (game.run) { drawRunFx(); if (game.player && game.state !== 'gameover' && game.state !== 'choose' && canDodge()) drawDodgeBar(game.player); }
   // particles
@@ -2085,13 +2262,18 @@ function drawOverlay(t) {
   const st = game.state, T = game.stateT;
   const hint = isTouch() ? '點一下畫面繼續' : '按 Enter 繼續';
   if (st === 'ready') {
-    const a = clamp(Math.min(T / 0.25, (1.6 - T) / 0.3), 0, 1);
+    const a = clamp(Math.min(T / 0.25, (readyTime() - T) / 0.3), 0, 1);
     ctx.globalAlpha = a;
     txt(game.run && !game.run.shop ? `第 ${game.run.room} 間` : `第 ${game.level + 1} 關`, W / 2, H / 2 - 30, 44, '#ffffff', 'center', 900);
     if (inShop()) txt(`${game.run.room} 顆球` + (game.balls.some(b => b.fresh) ? '，多了 1 顆' : ''), W / 2, H / 2 + 18, W < 700 ? 24 : 20, '#ffd76a', 'center', 700);
     else txt(game.run ? (T > 1.0 ? '開始！' : '準備') : LEVELS[game.level].name + (T > 1.0 ? '　開始！' : '　準備'), W / 2, H / 2 + 18, 20, '#ffc94d', 'center', 700);
     txt(D().name + '難度', W / 2, H / 2 + 50, 14, D().col, 'center', 700);
-    if (game.run && (game.run.shop ? game.run.rollHint : game.run.room === 1)) txt(isTouch() ? '手指往上快滑＝閃避' : '按 Shift 閃避', W / 2, H / 2 + 84, W < 700 ? 22 : 17, '#8df0c0', 'center', 700);
+    if (game.run && (game.run.shop ? game.run.rollHint : game.run.room === 1)) txt(isTouch() ? '手指往上快滑＝閃避' : '按 Shift 閃避', W / 2, H / 2 + (intro() ? 122 : 84), W < 700 ? 22 : 17, '#8df0c0', 'center', 700);
+    if (intro()) { // something new, told once
+      const big = W < 700, w = [...intro()[1]].length * (big ? 25 : 21) + 30;
+      ctx.fillStyle = 'rgba(10,13,30,0.85)'; rr(W / 2 - w / 2, H / 2 + 66, w, 40, 12); ctx.fill();
+      txt(intro()[1], W / 2, H / 2 + 86, big ? 25 : 21, '#ffffff', 'center', 800);
+    }
     ctx.globalAlpha = 1;
   } else if (st === 'paused') {
     panel(140);
@@ -2264,7 +2446,7 @@ requestAnimationFrame(frame);
 
 // test / debug hook (read-only use recommended)
 window.Splitsky = { ROOMS, ROOM_TABLE, UPS, UP_IDS, DODGE, CHAIN, MAX_PARTS, makeRoom, roomFault, makeChoices, openChoices, pickUpgrade, dodge, hitBall, popsOf, setMode, modePills, cardRects, endButtons, keys, touch, enterRoom, nextLevel, stepBall,
-  SHOP_ADD, SHOP_PLATS, SHOP_UPS, UP_PRICE, GOODS, COINS, SHOP_PACE, ECON, DRAW, REROLL, SHOP_TEXT, SHOP_FX, shopPool, shopSpeed, shopSize, shopBalls, makeShopLevel, openShop, buy, reroll, leaveShop, shopBlock, canReroll, upVal, upPrice, goodPrice, rerollPrice, renderShop, canDodge,
+  SHOP_ADD, SHOP_PLATS, SHOP_UPS, UP_PRICE, GOODS, COINS, SHOP_PACE, ECON, DRAW, REROLL, SHOP_TEXT, GUARD_EVERY, KINDS, KIND_IDS, BEAT, DIVE, WIND, MOVER, SHOP_NEW, shopKinds, shopField, windAt, stepPlats, stepRunBall, extraHits, shopPool, shopSpeed, shopSize, shopBalls, makeShopLevel, openShop, buy, reroll, leaveShop, shopBlock, canReroll, upVal, upPrice, goodPrice, rerollPrice, renderShop, canDodge,
   diffPills, Snd, SFX, Music, TRACKS, FORM, LOOP, SECTION, drawBall, getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, BUILD, checkUpdate };
 })();
 </script>

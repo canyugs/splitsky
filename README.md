@@ -52,7 +52,7 @@ An endless run with a shop. Level 1 opens with 1 ball, and every level opens wit
 - Every pop pays 1 coin at once, with nothing to pick up. Clearing a level pays 15 + the level number, plus up to 20 for the time left. If the time runs out, the coins of that try are taken back.
 - After every level the shop offers 3 different things, drawn from all items and abilities that would be of use (`DRAW` holds the weights). A draw is repeated if it is only items, if nothing in it is affordable although something else would be, or if it is the same 3 again. Buy as much as you can pay for, or nothing, and keep the rest. What is bought is not replaced until you ask for another selection, which costs 5, then 8, 13, 20 and so on in the same shop.
 - Nothing drops on the field. The number of pops grows with every level, so drops would soon hand out more than the shop sells.
-- The first 3 levels are slow. Full speed comes at level 4, and then the balls get 10% faster every level. The new balls are mostly small. Every 5th level has simple platforms.
+- The first 3 levels are slow. Full speed comes at level 4, and then the balls get 10% faster every level. The new balls are mostly small. The speed stops growing at level 74.
 - The record compares levels first, then score, and is saved per difficulty.
 
 | Item (next level only, except the life) | Price after level n |
@@ -72,9 +72,26 @@ An endless run with a shop. Level 1 opens with 1 ball, and every level opens wit
 | 慢動作 | 55 | 護盾回充 (every 3rd level) | 130 |
 | 殘影 (needs 閃避) | 55 | | |
 
-A second level costs ×1.5. Every ability level already owned adds 60% of the first price, so prices grow in a straight line, and no ability costs more than 100 + 10 per level number (999 at most). That is about 1.5 to 3 levels of coins at any point of a run. On Challenge everything costs ×0.85, because one hit ends the run and no lives are sold. The numbers live in `COINS`, `UP_PRICE`, `ECON`, `GOODS`, `DRAW`, `REROLL`, `SHOP_ADD`, `SHOP_PACE`, `SHOP_TIME` and `SHOP_FX`.
+A second level costs ×1.5. Every ability level already owned adds 60% of the first price, so prices grow in a straight line, and no ability costs more than 100 + 10 per level number (999 at most). That is about 1.5 to 3 levels of coins at any point of a run. On Challenge everything costs ×0.85, because one hit ends the run and no lives are sold. The numbers live in `COINS`, `UP_PRICE`, `ECON`, `GOODS`, `DRAW`, `REROLL`, `SHOP_ADD`, `SHOP_PACE` and `SHOP_TIME`.
 
-Up to level 20 the abilities do the same as in the roguelike mode. After that their duration, reach and speed bonuses shrink slowly by (20 / level)^1.5, because otherwise a run that owns everything would never end. When every ability is finished the shop sells items only. It still shows three cards; something that is already in hand is dimmed, and 換一批 is off when nothing else is left to show.
+Abilities do the same at every level. Later levels get harder because the balls and the field change, not because the player gets weaker.
+
+### Special balls and fields
+
+A special ball takes the place of a plain one, so level N still opens with N balls. Each has its own shape and marks, not only its own color, and each has abilities that help against it and one that does not. The game shows this when it happens, with a short word at the ball (彈開, 貫穿, 線擋住重擊, 衝破).
+
+| From level | New | Rule | Helps | Does not help |
+| --- | --- | --- | --- | --- |
+| 5 | 硬殼球 (plates and bolts) | The first hit only opens the shell. The halves are plain. | 穿透光束 and 重擊 go through at once, 殘影 opens it | 跳電 and 裂爆 bounce off |
+| 8 | 節奏球 (three bars above it) | Bounces low, low, high. The bars show what comes next. The halves keep the rhythm. | 殘影, 光牆 | 慢動作: it keeps its own time |
+| 11 | Moving platform (rail and arrows) | Runs along its rail and stops beams | 穿透光束 | |
+| 14 | 相連球 (a pair with a line) | Hit one and the line breaks and pulls the other one to that place. The halves are plain. | 跳電 and 裂爆 hit both | 重擊: the line takes the extra force |
+| 17 | 俯衝球 (fins and an arrow) | Stops, marks the place of the player with a ring for 0.9 s, then dives there. One ball at a time. The halves are plain. | 閃避, 慢動作 | 光牆: it breaks through |
+| 20 | Side wind (arrows, then streaks) | 1.4 s of arrows, then 3 s of wind, from the other side every time | | |
+
+The level that brings something new has one such ball (or one pair) and one short line before the start. The share of special balls grows from 16% at level 5 to 90%. After level 20 nothing new is added: every run deals the mixes of balls (`MIXES`) and fields (`FIELDS`) in an order of its own, and some special balls also wear a shell. Before level 20 the other levels that are divisible by 5 have fixed platforms, and 13, 16 and 18 have the moving one. The numbers live in `BEAT`, `DIVE`, `WIND`, `MOVER`, `shopShare` and `shopOver`.
+
+When every ability is finished the shop sells items only. It still shows three cards; something that is already in hand is dimmed, and 換一批 is off when nothing else is left to show.
 
 ## Difficulty
 

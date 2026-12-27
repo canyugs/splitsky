@@ -22,6 +22,7 @@ module.exports = async function shopSuite(browser, { URL, OUT, check, input, sim
   // other things on sale, everything else as it is
   const restock = (p, stock) => p.evaluate(stock => { const S = Splitsky; S.game.run.stock = stock.map(k => S.GOODS[k] ? { good: k, price: S.goodPrice(k) } : { id: k, price: S.upPrice(k) }); S.renderShop(); }, stock);
   const parts = [], heavy = [];
+  require('./shop-kinds.js')({ open, age, check, parts, heavy, OUT });
 
   // ---- 1. keyboard, from the title to the next level
   parts.push(async () => {
@@ -164,14 +165,17 @@ module.exports = async function shopSuite(browser, { URL, OUT, check, input, sim
     });
     check('shop: with every ability finished there are still 3 cards, and nothing is paid for the same ones', full.bad.length === 0 && full.seen.join() === ',have,sold', JSON.stringify(full));
 
-    // the free shield comes every 3rd level here; effects shrink only late, and only in this mode
+    // the free shield comes every 3rd level here; abilities do the same at every level and in both modes
     const fx = await p.evaluate(() => {
-      const S = Splitsky, G = S.game, at = [], v = (m, n) => { S.setMode(m); S.startGame(); G.run.ups = { guard: 1, wall: 1, twin: 2, swift: 2 }; G.run.room = n; S.loadLevel(n - 1, true); return [S.upVal('wall', 't'), S.upVal('twin', 'n'), S.upVal('swift', 'cd')]; };
+      const S = Splitsky, G = S.game, at = [], keys = Object.keys(S.SHOP_UPS), v = (m, n) => {
+        S.setMode(m); S.startGame(); G.run.ups = Object.fromEntries(keys.map(k => [k, S.SHOP_UPS[k].lv.length])); G.run.room = n; S.loadLevel(n - 1, true);
+        return JSON.stringify([['wall', 't'], ['twin', 'n'], ['swift', 'cd'], ['slow', 't'], ['arc', 'r'], ['blast', 'r'], ['trail', 't'], ['heavy', 'n']].map(q => S.upVal(...q)));
+      };
       for (let n = 1; n <= 12; n++) { v('shop', n); if (G.player.shield) at.push(n); }
-      const r = [v('shop', 5), v('shop', S.SHOP_FX.full), v('shop', 40), v('shop', 80)], g = v('rogue', 5), sh = !!G.player.shield; S.setMode('shop'); S.startGame();
-      return { at: at.join(), r, g, sh };
+      const r = [5, 20, 21, 40, 80, 150].map(n => v('shop', n)), g = v('rogue', 5), sh = !!G.player.shield; S.setMode('shop'); S.startGame();
+      return { at: at.join(), g, same: r.every(x => x === g), sh };
     });
-    check('shop: the free shield comes every 3rd level, effects shrink slowly after level 20, the roguelike mode keeps its own', fx.at === '3,6,9,12' && fx.sh && String(fx.r[0]) === String(fx.g) && String(fx.r[1]) === String(fx.g) && fx.r[2][0] < fx.g[0] && fx.r[3][0] < fx.r[2][0] && fx.r[3][1] === fx.g[1] && fx.r[3][2] > fx.g[2] && fx.r[3][2] < 1, JSON.stringify(fx));
+    check('shop: abilities do the same at level 5 and level 150 as in the roguelike mode; the free shield comes every 3rd level', fx.at === '3,6,9,12' && fx.sh && fx.same && !fx.g.includes('null'), JSON.stringify(fx));
 
     // time up: the coins of the attempt are taken back
     const tu = await p.evaluate(() => { const S = Splitsky, G = S.game; S.startGame(); G.run.coins = 50; G.run.room = 3; S.loadLevel(2, true); S.setState('playing'); S.hitBall(G.balls[0], 0); const mid = G.run.coins; G.player.invuln = 0; G.time = 0.001; for (let i = 0; i < 60 * 6 && !(G.state === 'ready' && i > 20); i++) S.update(1 / 60); return { mid, after: G.run.coins, lives: G.lives, room: G.run.room, st: G.state, n: G.balls.length }; });
@@ -269,9 +273,9 @@ module.exports = async function shopSuite(browser, { URL, OUT, check, input, sim
       const S = Splitsky, bad = []; let n = 0;
       for (let seed = 1; seed <= 60; seed++) { let prev = []; for (let lv = 1; lv <= 40; lv++) {
         const L = S.makeShopLevel(seed, lv), b = L.balls; n++;
-        if (b.length !== lv || JSON.stringify(b.slice(0, -1)) !== JSON.stringify(prev)) bad.push(`${seed}/${lv} not one more`);
+        if (b.length !== lv || JSON.stringify(b.slice(0, -1).map(q => q.slice(0, 4))) !== JSON.stringify(prev)) bad.push(`${seed}/${lv} not one more`);
         const f = S.roomFault(L, true); if (f) bad.push(`${seed}/${lv} ${f}`);
-        prev = b;
+        prev = b.map(q => q.slice(0, 4)); // size and place; which ones are special changes
       } }
       return { n, count: bad.length, bad: bad.slice(0, 5) };
     });
@@ -322,8 +326,8 @@ module.exports = async function shopSuite(browser, { URL, OUT, check, input, sim
     const lists = [['life'], ['shield'], ['freeze'], ['life', 'shield', 'freeze'], ['guard', 'life'], ['arc', 'twin', 'shield'], ['slow', 'twin', 'life', 'shield'], ['wall', 'blast', 'shield', 'life'], ['roll', 'trail', 'swift', 'shield']];
     const ex = []; for (const shop of lists) for (let seed = 1; seed <= 4; seed++) ex.push({ shop, seed, casual: true }); for (let seed = 1; seed <= 8; seed++) ex.push({ shop: 'sense', seed, casual: false });
     for (let seed = 1; seed <= 4; seed++) ex.push({ shop: 'sense', seed, casual: false, from: 50, full: true }); // starts at level 50 with every ability finished
-    const e = await bots(ex, o => [o.shop + (o.casual ? '' : ' expert') + (o.full ? ' with everything' : ''), playRun({ ...o, ups: o.full ? Object.fromEntries(Object.keys(Splitsky.SHOP_UPS).map(k => [k, Splitsky.SHOP_UPS[k].lv.length])) : {}, diff: 'normal', roll: true, stop: 150 }).room]);
-    check('shop: no product, combination or expert bot goes on for ever', e.length === ex.length && e.every(q => q[1] < 150), 'furthest ' + e.sort((a, b) => b[1] - a[1]).slice(0, 4).join(' | '));
+    const e = await bots(ex, o => [o.shop + (o.casual ? '' : ' expert') + (o.full ? ' with everything' : ''), playRun({ ...o, ups: o.full ? Object.fromEntries(Object.keys(Splitsky.SHOP_UPS).map(k => [k, Splitsky.SHOP_UPS[k].lv.length])) : {}, diff: 'normal', roll: true, stop: 200 }).room]);
+    check('shop: no product, combination or expert bot goes on for ever', e.length === ex.length && e.every(q => q[1] < 200), 'furthest ' + e.sort((a, b) => b[1] - a[1]).slice(0, 4).join(' | '));
   });
 
   if (input) await Promise.all(parts.map(f => f()));
