@@ -160,10 +160,10 @@ const SIZES = [ // r: radius, h: bounce height from floor, vx: horizontal speed,
 // difficulty presets. speed scales ball simulation time (horizontal + vertical), time scales the level timer,
 const DIFFS = {
   normal: { name: '普通', col: '#5fd4b4', lives: 3, maxLives: 5, speed: 1.0,  time: 1.0,  drop: 0.12, life: true,  invuln: 1.5, desc: '3 條命 · 標準速度' },
-  hard:   { name: '困難', col: '#ffc94d', lives: 3, maxLives: 4, speed: 1.15, time: 0.85, drop: 0.09, life: true,  invuln: 1.2, desc: '3 條命 · 速度 ×1.15 · 時間 −15%' },
-  hell:   { name: '地獄', col: '#ff5c86', lives: 1, maxLives: 1, speed: 1.3,  time: 0.75, drop: 0.07, life: false, invuln: 1.0, desc: '1 條命 · 無加命 · 速度 ×1.3 · 時間 −25%' },
+  // saved records use these keys, so the key stays 'hell' although the name shown is 挑戰
+  hell:   { name: '挑戰', col: '#ff5c86', lives: 1, maxLives: 1, speed: 1.3,  time: 0.75, drop: 0.07, life: false, invuln: 1.0, desc: '1 條命 · 無加命 · 速度 ×1.3 · 時間 −25%' },
 };
-const DIFF_KEYS = ['normal', 'hard', 'hell'];
+const DIFF_KEYS = Object.keys(DIFFS);
 const SHIELD_INVULN = 0.9;
 const BCOL = [ // per size: [base, light, dark]
   ['#6fe39a', '#e2ffe9', '#2b9c5c'], // green
@@ -584,10 +584,12 @@ function buildBg(ti) {
 }
 
 // ---------- game state ----------
+// a saved difficulty that no longer exists (困難, 'hard') becomes the normal one; its old records stay in storage
+if (!DIFF_KEYS.includes(store.get('splitsky.diff', 'normal'))) store.set('splitsky.diff', 'normal');
 const game = {
   state: 'title', // title | ready | playing | paused | clear | timeup | gameover | victory | choose (picking an upgrade)
   level: 0, score: 0, lives: 3, best: 0,
-  diff: DIFFS[store.get('splitsky.diff', 'normal')] ? store.get('splitsky.diff', 'normal') : 'normal',
+  diff: store.get('splitsky.diff', 'normal'),
   time: 0, timeMax: 0, stateT: 0, bonus: 0, freezeT: 0, shake: 0, newBest: false,
   balls: [], shots: [], items: [], parts: [], texts: [], plats: [],
   player: null, demo: [],
@@ -629,7 +631,7 @@ function startGame() {
 function D() { return DIFFS[game.diff]; }
 function bestFor(k) { return game.mode === 'rogue' ? (store.get('splitsky.rogue.best.' + k, null) || {}).score || 0 : store.get('splitsky.best.' + k, 0); }
 function setDifficulty(k) {
-  if (!DIFFS[k]) return;
+  if (!DIFF_KEYS.includes(k)) return;
   game.diff = k; game.best = bestFor(k); store.set('splitsky.diff', k);
 }
 function cycleDifficulty(d) {
@@ -686,7 +688,7 @@ window.addEventListener('keydown', e => {
   if (k) keys[k] = true;
   if (game.state === 'title') {
     if (k === 'left' || k === 'right') { cycleDifficulty(k === 'left' ? -1 : 1); return; }
-    const n = { Digit1: 'normal', Digit2: 'hard', Digit3: 'hell' }[e.code];
+    const n = { Digit1: 'normal', Digit2: 'hell' }[e.code];
     if (n) { setDifficulty(n); Snd.init(); Snd.play('ui'); return; }
     if (e.code === 'ArrowDown' || e.code === 'KeyS') { flipMode(); return; }
   }
@@ -745,7 +747,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 // title screen: everything sits in a centre column, the demo balls bounce in the lanes on both sides
 const titleHalf = () => W < 700 ? 188 : 210;
 function diffPills() {
-  const small = W < 700, w = small ? 114 : 118, h = small ? 54 : 44, gap = small ? 12 : 14, x0 = W / 2 - (w * 3 + gap * 2) / 2;
+  const small = W < 700, w = small ? 172 : 143, h = small ? 54 : 44, gap = small ? 12 : 14, x0 = W / 2 - w - gap / 2; // as wide as the mode selector
   return DIFF_KEYS.map((k, i) => ({ k, x: x0 + i * (w + gap), y: 300 - h / 2, w, h }));
 }
 // ---------- touch control modes (keyboard is unaffected) ----------

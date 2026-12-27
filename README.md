@@ -14,7 +14,7 @@ Pilot a small robot along the ground and fire a beam straight up. A hit splits a
 - 10 levels with rising difficulty and platforms that block shots and bounce balls. Every ball is on screen from the start. New ones only come from splits, and a level clears as soon as the last ball is gone.
 - Lives, a short invincibility after a hit, a tight per-level timer, and a time bonus on clear.
 - Power-ups (12% drop chance on Normal): rapid fire, double shot, shield, time stop, and a rare extra life.
-- Three difficulties, chosen on the title screen. Each keeps its own high score.
+- Two difficulties, Normal (普通) and Challenge (挑戰), chosen on the title screen. Each keeps its own high score.
 - High scores, the chosen difficulty and the sound settings are saved in `localStorage`.
 - All sound is synthesized with the Web Audio API. Balls bounce at a pitch that matches their size, each power-up has its own sound, and there are warnings before a power-up ends and in the last 10 seconds.
 - Original background music, also synthesized live. One theme in three arrangements (title, levels 1-5, and a tenser one for levels 6-10), 40 bars before it repeats. It speeds up in the last 10 seconds, sounds muffled during a time stop, and steps back for important sounds. Music and effects have separate switches.
@@ -47,14 +47,16 @@ Everything is data: `ROOM_TABLE` holds the ball mixes and platform counts per ro
 
 ## Difficulty
 
-| | Normal | Hard | Hell |
-| --- | --- | --- | --- |
-| Lives (max) | 3 (5) | 3 (4) | 1 (1) |
-| Ball speed | ×1.0 | ×1.15 | ×1.3 |
-| Level timer | 100% | 85% | 75% |
-| Power-up drop chance | 12% | 9% | 7% |
-| Extra life item | rare | rare | none |
-| Invincibility after a hit | 1.5 s | 1.2 s | 1.0 s |
+| | Normal (普通) | Challenge (挑戰) |
+| --- | --- | --- |
+| Lives (max) | 3 (5) | 1 (1) |
+| Ball speed | ×1.0 | ×1.3 |
+| Level timer | 100% | 75% |
+| Power-up drop chance | 12% | 7% |
+| Extra life item | rare | none |
+| Invincibility after a hit | 1.5 s | 1.0 s |
+
+Up to v1.7 there were three: Hard (困難) was removed and Hell (地獄) was renamed to Challenge. Its records carry over, because it is still saved under the key `hell`. Records from Hard stay in `localStorage` but are not shown, and a save that last used Hard starts on Normal.
 
 ## Controls
 
@@ -67,7 +69,7 @@ Keyboard (desktop):
 | Pause | P or Esc |
 | Mute everything / restore | M |
 | Fullscreen | F |
-| Choose difficulty (title) | ← → or 1 / 2 / 3 |
+| Choose difficulty (title) | ← → or 1 / 2 |
 | Switch mode (title) | ↓ or S |
 | Dodge (Upgrade Run) | Shift, ↓ or S |
 | Pick an upgrade | 1 / 2 / 3, or ← → and Enter |
@@ -111,7 +113,7 @@ npm test       # headless Chrome smoke test (desktop and mobile sizes)
 
 `npm test` uses `puppeteer-core` with an installed Chrome or Chromium. Set `CHROME_PATH` if it isn't found automatically. Screenshots go to `screenshots/`, or to `SCREENSHOT_DIR` if set.
 
-The smoke test covers movement, shooting, splitting, scoring, every power-up, losing lives, time-up, level clear, pause, mute, difficulty presets and per-difficulty high scores, ball counts (no ball ever appears except by splitting), a bot that clears all 10 levels on Normal with the real timer, both touch modes with simulated touch (drag distance, auto fire, multi-touch tap, saved settings, saves from an older version), and mobile layouts at 390×844, 844×390, 360×640 and 667×375 (only the toolbar outside the game, no scroll or zoom), and the toolbar, help panel and title screen on desktop and four phone sizes (every button on the title, playing and pause screens, sound button against the separate switches, nothing overlapping on the title screen). It also renders every sound offline to check that it is audible and never clips, counts which sounds each game event plays, and checks bounce throttling, mute, pause and recovery after the audio is suspended. The music is rendered offline too (audible, no clipping, no gap or click where the loop starts over, quieter than the effects), and its live schedule, both switches, old saved settings and cost per frame are checked.
+The smoke test covers movement, shooting, splitting, scoring, every power-up, losing lives, time-up, level clear, pause, mute, difficulty presets and per-difficulty high scores, ball counts (no ball ever appears except by splitting), a bot that clears all 10 levels on Normal with the real timer, both touch modes with simulated touch (drag distance, auto fire, multi-touch tap, saved settings, saves from older versions, including ones with the removed difficulty), and mobile layouts at 390×844, 844×390, 360×640 and 667×375 (only the toolbar outside the game, no scroll or zoom), and the toolbar, help panel and title screen on desktop and four phone sizes (every button on the title, playing and pause screens, sound button against the separate switches, nothing overlapping on the title screen). It also renders every sound offline to check that it is audible and never clips, counts which sounds each game event plays, and checks bounce throttling, mute, pause and recovery after the audio is suspended. The music is rendered offline too (audible, no clipping, no gap or click where the loop starts over, quieter than the effects), and its live schedule, both switches, old saved settings and cost per frame are checked.
 
 Set `SUITE` to `desktop`, `home`, `mobile`, `audio`, `music`, `version`, `rogue` or `roguesim` to run one part. Set `GAME_URL` to test an online copy instead of the local file.
 

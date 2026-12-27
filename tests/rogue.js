@@ -73,7 +73,7 @@ module.exports = async function rogueSuite(browser, { URL, OUT, check, input, si
     const ups = await pages[0].evaluate(() => Splitsky.UP_IDS.map(id => [id, Splitsky.UPS[id].lv.length]));
     const jobs = [];
     for (let s = 1; s <= 12; s++) jobs.push(['full', { seed: s * 101, diff: 'normal' }]);
-    for (let s = 1; s <= 4; s++) jobs.push(['full-casual', { seed: s * 77, diff: 'hard', casual: true }]);
+    for (let s = 1; s <= 4; s++) jobs.push(['full-casual', { seed: s * 77, diff: 'hell', casual: true }]);
     ups.forEach(([a, n], i) => {
       for (let l = 1; l <= n; l++) jobs.push([a + l, { seed: 500 + i, from: 4, rooms: 2, lives: 99, ups: { [a]: l } }]);
       ups.slice(i + 1).forEach(([b, m], j) => jobs.push([a + '+' + b, { seed: 900 + i * 20 + j, from: 5, rooms: 1, lives: 99, ups: { [a]: n, [b]: m } }]));

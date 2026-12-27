@@ -320,9 +320,12 @@ async function audioSuite(browser) {
   await sleep(300);
   check('audio context runs after the first key', await A(() => Splitsky.Snd.ac && Splitsky.Snd.ac.state === 'running'));
   check('starting a game plays start and get-ready', await A(() => T.n('start') === 1 && T.n('ready') === 1));
+  // the audio device can stall for a moment when several browsers open it at once; the game stays silent then, on purpose
+  const ticking = () => A(async () => { for (let i = 0; i < 100; i++) { const ac = Splitsky.Snd.ac, t = ac.currentTime; await new Promise(q => setTimeout(q, 60)); if (ac.currentTime > t) return; } });
+  await ticking();
   check('ready -> playing plays go once', await A(() => T.ev(g => { Splitsky.loadLevel(0, false); T.log.length = 0; Splitsky.Snd.lastAt = {}; T.run(2); return T.n('go'); })) === 1);
 
-  const once = async (name, fn, want) => { const r = await A(new Function('return T.ev((g) => {' + fn + '})')); check(name, want ? want(r) : r === 1, JSON.stringify(r)); };
+  const once = async (name, fn, want) => { await ticking(); const r = await A(new Function('return T.ev((g) => {' + fn + '})')); check(name, want ? want(r) : r === 1, JSON.stringify(r)); };
   await once('ball hitting the floor bounces with its size', `T.lv(); g.balls = [Splitsky.makeBall(3, 400, 1, 380)]; T.run(0.9); return T.log.filter(e => e.n === 'bounce').map(e => e.a)`, r => r.length >= 1 && r.every(a => a === 3));
   await once('ball hitting a side wall bounces', `T.lv(); const b = Splitsky.makeBall(1, Splitsky.getW() - 60, 1, 150); b.vy = -100; g.balls = [b]; T.run(0.45); return T.n('bounce')`, r => r >= 1);
   await once('ball hitting a platform bounces', `T.lv(); g.plats = [{ x: 300, y: 250, w: 200, h: 16 }]; const b = Splitsky.makeBall(1, 340, 1, 200); b.vy = 0; g.balls = [b]; T.run(0.6); return T.n('bounce')`, r => r >= 1);
@@ -415,6 +418,32 @@ async function audioSuite(browser) {
   check('no JS errors (audio)', errors.length === 0, errors.join(' | '));
 }
 
+// ---- saves from versions with three difficulties: 困難 (hard) is gone, 地獄 (hell) is now 挑戰 with the same key
+async function diffSuite(browser) {
+  const runs = '{"score":900,"room":5}';
+  const cases = [
+    ['nothing saved', {}, 'normal', 0],
+    ['last used normal', { diff: '"normal"', 'best.normal': '111', 'best.hard': '222', 'best.hell': '333' }, 'normal', 111],
+    ['last used hard', { diff: '"hard"', 'best.normal': '111', 'best.hard': '222', 'best.hell': '333' }, 'normal', 111],
+    ['last used hard, no other record', { diff: '"hard"', 'best.hard': '222' }, 'normal', 0],
+    ['last used hell', { diff: '"hell"', 'best.normal': '111', 'best.hard': '222', 'best.hell': '333' }, 'hell', 333],
+    ['hard in the roguelike mode', { diff: '"hard"', mode: '"rogue"', 'rogue.best.hard': runs, 'rogue.best.hell': runs, 'best.hell': '333' }, 'normal', 0],
+    ['hell in the roguelike mode', { diff: '"hell"', mode: '"rogue"', 'rogue.best.hard': runs, 'rogue.best.hell': runs, 'best.hell': '333' }, 'hell', 900],
+    ['unreadable difficulty', { diff: '"constructor"', 'best.hell': '333' }, 'normal', 0],
+    ['broken save', { diff: '{oops', 'best.hell': '333' }, 'normal', 0],
+  ];
+  await Promise.all(cases.map(async ([name, saved, diff, best]) => {
+    const ctx = await (browser.createBrowserContext || browser.createIncognitoBrowserContext).call(browser), p = await ctx.newPage();
+    await p.evaluateOnNewDocument(s => { for (const k in s) localStorage.setItem('splitsky.' + k, s[k]); }, saved);
+    await p.goto(URL); await p.waitForFunction(() => window.Splitsky);
+    const r = await p.evaluate(() => { const S = Splitsky, out = { diff: S.game.diff, best: S.game.best, saved: { ...localStorage }, pills: S.diffPills().map(q => S.DIFFS[q.k].name).join(), text: /困難|地獄/.test(document.body.innerText + Object.values(S.DIFFS).map(d => d.name + d.desc)) }; S.setDifficulty('hell'); out.hell = S.game.best; S.startGame(); out.start = S.game.lives + ' ' + S.game.diff; return out; });
+    const rogue = saved.mode === '"rogue"', hell = saved[(rogue ? 'rogue.' : '') + 'best.hell'], kept = Object.keys(saved).filter(k => k !== 'diff').every(k => r.saved['splitsky.' + k] === saved[k]);
+    check(`old save: ${name}`, r.diff === diff && r.best === best && r.pills === '普通,挑戰' && !r.text && kept && r.hell === (hell ? rogue ? 900 : 333 : 0) && r.start === '1 hell'
+      && (r.saved['splitsky.diff'] === undefined || ['"normal"', '"hell"', '{oops'].includes(r.saved['splitsky.diff'])), JSON.stringify(r));
+    await ctx.close();
+  }));
+}
+
 // ---- toolbar, help panel and title screen, on any layout
 const BAR = ['bPause', 'bSet', 'bMute', 'bHelp'];
 const barState = p => p.evaluate(async BAR => {
@@ -463,7 +492,7 @@ async function toolbarChecks(p, name, tap, shot) {
   await set('title');
   const t = await p.evaluate(async () => {
     const box = [], C = CanvasRenderingContext2D.prototype, ft = C.fillText, res = { bad: [], texts: [] }, W = Splitsky.getW();
-    for (const d of ['normal', 'hard', 'hell']) {
+    for (const d of ['normal', 'hell']) {
       Splitsky.setDifficulty(d); await new Promise(r => requestAnimationFrame(r)); const seen = {};
       C.fillText = function (s, x, y) { const m = this.measureText(s); seen[s] = { s, x0: x - m.width / 2, x1: x + m.width / 2, y0: y - m.actualBoundingBoxAscent, y1: y + m.actualBoundingBoxDescent }; return ft.apply(this, arguments); };
       await new Promise(r => requestAnimationFrame(r)); await new Promise(r => requestAnimationFrame(r)); C.fillText = ft;
@@ -484,7 +513,7 @@ async function toolbarChecks(p, name, tap, shot) {
     return { shown: shown.join(''), top: (r.top - cv.top) / cv.height * 500, in: r.left > cv.left && r.bottom <= cv.bottom, px: parseFloat(getComputedStyle(e).fontSize), text: e.innerText.trim() };
   });
   check(name + ': version is readable in the corner of the title screen only', ver.shown === '100001' && ver.top >= 469 && ver.in && ver.px >= 12 && /^(v\d+\.\d+\.\d+|開發版)$/.test(ver.text), JSON.stringify(ver));
-  check(name + ': title screen shows only name, mode, difficulty, start and best', t.texts.length === 10 && t.texts.some(s => s.includes('開始')) && t.texts.some(s => s.includes('最高分')), t.texts.join(' / '));
+  check(name + ': title screen shows only name, mode, difficulty, start and best', t.texts.length === 9 && t.texts.some(s => s.includes('開始')) && t.texts.some(s => s.includes('最高分')), t.texts.join(' / '));
 }
 
 // ---- version number and update notice. The local part serves real builds with GitHub's 10 minute browser cache.
@@ -731,7 +760,7 @@ async function versionSuite(browser) {
   console.log('INFO bot on normal:', sim.map(r => `L${r.lv}:${r.simSeconds}/${r.limit}s`).join(' '));
   for (const r of sim) check(`bot clears level ${r.lv} (normal, real timer)`, r.state === 'clear' && r.bad === 0, JSON.stringify(r));
   checkPops('normal', sim);
-  for (const dk of ['hard', 'hell']) {
+  for (const dk of ['hell']) {
     const sr = await g(runBotSim, dk);
     console.log(`INFO bot on ${dk}:`, sr.map(r => `L${r.lv}:${r.state === 'clear' ? 'clear ' + r.simSeconds + '/' + r.limit + 's' : r.state}`).join(' '));
     check(`bot physics sane on ${dk}`, sr.every(r => r.bad === 0));
@@ -741,7 +770,7 @@ async function versionSuite(browser) {
   // difficulty presets
   const dres = await g(() => {
     const G = Splitsky.game, out = {};
-    for (const k of ['normal', 'hard', 'hell']) {
+    for (const k of ['normal', 'hell']) {
       Splitsky.setDifficulty(k); Splitsky.startGame();
       const items = new Set(); for (let i = 0; i < 400; i++) { Splitsky.spawnItem(300, 300); items.add(G.items.pop().type); }
       out[k] = { lives: G.lives, time: G.timeMax, life: items.has('life') };
@@ -759,15 +788,14 @@ async function versionSuite(browser) {
     return out;
   });
   check('normal: 3 lives, life item possible', dres.normal.lives === 3 && dres.normal.life, JSON.stringify(dres.normal));
-  check('hard: 3 lives, shorter timer', dres.hard.lives === 3 && dres.hard.time < dres.normal.time, JSON.stringify(dres.hard));
-  check('hell: 1 life, no life item, shortest timer', dres.hell.lives === 1 && !dres.hell.life && dres.hell.time < dres.hard.time, JSON.stringify(dres.hell));
-  check('hell balls ~1.3x faster', Math.abs(dres.speedRatio - 1.3) < 0.05, 'ratio=' + dres.speedRatio.toFixed(3));
+  check('challenge: 1 life, no life item, 25% less time', dres.hell.lives === 1 && !dres.hell.life && dres.hell.time === Math.ceil(dres.normal.time * 0.75), JSON.stringify(dres.hell));
+  check('challenge balls ~1.3x faster', Math.abs(dres.speedRatio - 1.3) < 0.05, 'ratio=' + dres.speedRatio.toFixed(3));
   // title: arrow keys change difficulty, best score is per difficulty
   await page.keyboard.press('ArrowRight'); await sleep(50);
-  check('title -> right selects hard', await g(() => Splitsky.game.diff) === 'hard');
-  await page.keyboard.press('ArrowRight'); await sleep(50);
-  await page.screenshot({ path: OUT + '/title-hell.png' });
-  check('title -> right selects hell', await g(() => Splitsky.game.diff) === 'hell');
+  await page.screenshot({ path: OUT + '/title-challenge.png' });
+  check('title -> right selects challenge', await g(() => Splitsky.game.diff) === 'hell');
+  const picks = []; for (const k of ['ArrowRight', 'ArrowLeft', 'Digit1', 'Digit3', 'Digit2']) { await page.keyboard.press(k); picks.push(await g(() => Splitsky.game.diff)); }
+  check('title: arrows go around both difficulties, keys 1 and 2 pick, 3 does nothing', picks.join() === 'normal,hell,normal,normal,hell', picks.join());
   const perDiff = await g(() => { const G = Splitsky.game; G.score = 777; G.best = 0; localStorage.removeItem('splitsky.best.hell'); localStorage.setItem('splitsky.best.normal', '5'); G.newBest = false;
     // saveBest via victory path
     Splitsky.loadLevel(0, false); G.score = 777; Splitsky.setState('playing'); G.balls = []; for (let i = 0; i < 240; i++) Splitsky.update(1 / 60);
@@ -788,7 +816,7 @@ async function versionSuite(browser) {
     }
     Splitsky.setDifficulty('normal');
     return { runs, bad }; });
-  check('no ball is ever added: 10 levels x 3 difficulties left alone until time-up', idle.runs === 30 && !idle.bad.length, JSON.stringify(idle));
+  check('no ball is ever added: 10 levels x 2 difficulties left alone until time-up', idle.runs === 20 && !idle.bad.length, JSON.stringify(idle));
 
   // victory & best score
   await g(() => { const G = Splitsky.game; G.score = 12345; G.best = 0; localStorage.removeItem('splitsky.best.normal'); Splitsky.loadLevel(9, false); Splitsky.setState('playing'); G.player.invuln = 999; G.player.x = 150; G.balls = [Splitsky.makeBall(0, G.player.x, 1, 300)]; G.balls[0].vx = 0; G.shots = []; G.player.cd = 0; });
@@ -858,6 +886,7 @@ async function versionSuite(browser) {
 
   }
   // ---------- toolbar, help and title on four phone layouts, one page each ----------
+  if (suite === 'all' || suite === 'home') await diffSuite(browser);
   if (suite === 'all' || suite === 'home') {
     for (const [name, w, h, shot] of [['portrait 390x844', 390, 844, 'mobile-portrait'], ['landscape 844x390', 844, 390, 'mobile-landscape'], ['portrait 320x568', 320, 568], ['landscape 568x320', 568, 320]]) {
       const p = await browser.newPage(), err = []; p.on('pageerror', e => err.push(e.message));
@@ -1008,7 +1037,7 @@ async function versionSuite(browser) {
   await sleep(500); await m.reload(); await sleep(500); // Chrome writes storage a moment later
   check('touch mode persists after reload', await G(() => Splitsky.ctl.mode === 'dragtap'));
   // ----- a player who had the removed tilt mode gets drag + auto fire, everything else is kept -----
-  const old = { 'splitsky.ctl': '"tilt"', 'splitsky.tiltSens': '1.75', 'splitsky.hint.tilt': 'true', 'splitsky.used.tilt': 'true', 'splitsky.dragSens': '2', 'splitsky.best.hard': '4321', 'splitsky.diff': '"hard"', 'splitsky.music': 'false', 'splitsky.used.drag': 'true' };
+  const old = { 'splitsky.ctl': '"tilt"', 'splitsky.tiltSens': '1.75', 'splitsky.hint.tilt': 'true', 'splitsky.used.tilt': 'true', 'splitsky.dragSens': '2', 'splitsky.best.hard': '99', 'splitsky.best.hell': '4321', 'splitsky.diff': '"hell"', 'splitsky.music': 'false', 'splitsky.used.drag': 'true' };
   await G(o => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); }, old);
   await sleep(500); await m.reload(); await sleep(500); // Chrome writes storage a moment later
   const now = await G(() => ({ ...localStorage })), want = { ...old, 'splitsky.ctl': '"drag"' };
