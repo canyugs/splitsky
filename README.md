@@ -50,7 +50,7 @@ Everything is data: `ROOM_TABLE` holds the ball mixes and platform counts per ro
 An endless run with a shop. Level 1 opens with 1 ball, and every level opens with one ball more than the last, so level N opens with N. The new one is marked. Lives, coins and abilities carry over until you run out of lives, then coins and abilities are gone.
 
 - Every pop pays 1 coin at once, with nothing to pick up. Clearing a level pays 15 + the level number, plus up to 20 for the time left. If the time runs out, the coins of that try are taken back.
-- After every level the shop offers 4 items (3 on Challenge) and 4 abilities (5 on Challenge). Buy as much as you can pay for, or nothing, and keep the rest. Another selection of abilities costs 6, and twice as much each time in the same shop.
+- After every level the shop offers 3 different things, drawn from all items and abilities that would be of use (`DRAW` holds the weights). A draw is repeated if it is only items, if nothing in it is affordable although something else would be, or if it is the same 3 again. Buy as much as you can pay for, or nothing, and keep the rest. What is bought is not replaced until you ask for another selection, which costs 5, then 8, 13, 20 and so on in the same shop.
 - Nothing drops on the field. The number of pops grows with every level, so drops would soon hand out more than the shop sells.
 - The first 3 levels are slow. Full speed comes at level 4, and then the balls get 10% faster every level. The new balls are mostly small. Every 5th level has simple platforms.
 - The record compares levels first, then score, and is saved per difficulty.
@@ -72,7 +72,7 @@ An endless run with a shop. Level 1 opens with 1 ball, and every level opens wit
 | 慢動作 | 55 | 護盾回充 | 160 |
 | 殘影 (needs 閃避) | 55 | | |
 
-A second level costs ×1.9, and every ability level already owned makes all abilities ×1.5 dearer. On Challenge everything costs ×1.25. The numbers live in `COINS`, `UP_PRICE`, `ECON`, `GOODS`, `SHOP_ADD`, `SHOP_PACE` and `SHOP_TIME`.
+A second level costs ×1.9, and every ability level already owned makes all abilities ×1.6 dearer. On Challenge everything costs ×0.85, because one hit ends the run and no lives are sold. The numbers live in `COINS`, `UP_PRICE`, `ECON`, `GOODS`, `DRAW`, `REROLL`, `SHOP_ADD`, `SHOP_PACE` and `SHOP_TIME`.
 
 ## Difficulty
 
@@ -102,7 +102,7 @@ Keyboard (desktop):
 | Switch mode (title) | ↓ or S |
 | Dodge (Upgrade Run, or once bought in More and More) | Shift, ↓ or S |
 | Pick an upgrade | 1 / 2 / 3, or ← → and Enter |
-| Shop: buy / another selection / next level | 1 to 8, or arrows and Enter / R / N |
+| Shop: buy / another selection / next level | 1 to 3, or arrows and Enter / R / N |
 | Confirm / start | Enter or Space |
 
 The same four icon buttons sit outside the game on every device, below it or beside it on a phone in landscape:
@@ -151,7 +151,7 @@ The `version` part serves real builds from a local server with GitHub's 10-minut
 
 The `rogue` part covers Upgrade Run with real input: the mode switch, dodge timing, flicks against drags and taps in both touch modes, choosing by key and tap while the game stands still, the result screen, separate best scores, texts that fit their cards on four screen sizes, and the cost of chain reactions. The `roguesim` part checks 400 seeds (2,400 rooms) against the room rules, lets every ball size bounce around 300 seeds to prove none can hide, and plays whole runs plus every upgrade and every pair of upgrades with a bot (`tests/rogue-bot.js`).
 
-The `shop` part covers More and More with real input: buying by key, tap and mouse, double presses, presses left over from the level, too little money, prices, items that work once, what carries over, the record, the shop on five screen sizes, its sounds, and the frame rate at level 35 with a slowed CPU. The `shopsim` part checks levels 1 to 40 (ball counts, safe places, idle levels, stuck balls, time limits) and plays 600 runs with a bot that buys nothing, at random, or sensibly.
+The `shop` part covers More and More with real input: buying by key, tap and mouse, double presses, presses left over from the level, too little money, prices, what is drawn, other selections, texts that fit, items that work once, what carries over, the record, the shop on five screen sizes, its sounds, and the frame rate at level 35 with a slowed CPU. The `shopsim` part checks levels 1 to 40 (ball counts, safe places, idle levels, stuck balls, time limits) and plays 600 runs with a bot that buys nothing, at random, or sensibly, and asks for other selections.
 
 ## Versions
 

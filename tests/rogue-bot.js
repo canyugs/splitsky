@@ -62,27 +62,38 @@ module.exports = function installBot() {
     const take = i => { const s = run.stock[i], c = s.price; if (S.buy(i)) { res.picks.push(s.good || s.id); res.spent += c; return true; } return false; };
     const ready = () => { G.stateT = 5; run.early = -1; };
     ready(); res.purse.push(run.coins);
-    if (how === 'random') { for (let i = idx(); i.length && rnd() < 0.8; i = idx()) take(i[Math.floor(rnd() * i.length)]); }
+    const again = () => { const c = S.rerollPrice(); G.stateT += 1; if (!S.reroll()) return false; res.rolls++; res.rollCost += c; return true; };
+    if (how === 'random') { // any card it can pay for, or another selection
+      while (rnd() < 0.8) { const i = idx(), k = Math.floor(rnd() * (i.length + 1)); if (k < i.length) take(i[k]); else if (!again()) break; }
+    }
     else if (Array.isArray(how)) {
-      for (const id of how) { const i = run.stock.findIndex(s => (s.good || s.id) === id); if (i >= 0 && can(i)) take(i); }
-      if (o.roll) while (run.stock.every(s => !how.includes(s.id)) && how.some(id => S.SHOP_UPS[id]) && run.coins > S.rerollPrice() + 60 && S.reroll()) for (const id of how) { const i = run.stock.findIndex(s => s.id === id); if (i >= 0 && can(i)) take(i); }
+      const want = () => { for (const id of how) { const i = run.stock.findIndex(s => (s.good || s.id) === id); if (i >= 0 && can(i)) take(i); } };
+      want(); // o.roll: keeps looking for its things while it could still pay for one
+      const least = () => Math.min(...S.shopPool().filter(s => how.includes(s.good || s.id)).map(s => s.price));
+      while (o.roll && run.coins >= S.rerollPrice() + least() && again()) want();
     } else if (how === 'sense') {
-      { const i = run.stock.findIndex(s => s.good === 'shield'); if (can(i) && (G.lives === 1 || run.stock[i].price < run.coins * 0.6)) take(i); }
-      const life = run.stock.findIndex(s => s.good === 'life'), low = G.lives <= 2;
-      if (life >= 0 && can(life) && low) take(life);
-      const save = life >= 0 && low && !run.stock[life].sold ? run.stock[life].price * 0.3 : 0;
-      for (;;) { // the ability with the most worth for its price
-        const i = idx().filter(i => run.stock[i].id && run.stock[i].price <= run.coins - save).sort((a, b) => WORTH[run.stock[b].id] / run.stock[b].price - WORTH[run.stock[a].id] / run.stock[a].price)[0];
-        if (i === undefined || !take(i)) break;
+      for (;;) {
+        const had = res.picks.length, likely = part => { const p = S.shopPool().filter(s => s.good ? s.good !== 'time' : WORTH[s.id] >= 4); return p.filter(s => s.price <= run.coins - S.rerollPrice()).length >= p.length * part; };
+        const at = g => run.stock.findIndex(s => s.good === g), low = G.lives <= 2;
+        { const i = at('shield'); if (i >= 0 && can(i) && (G.lives === 1 || run.stock[i].price < run.coins * 0.6)) take(i); }
+        { const i = at('life'); if (i >= 0 && can(i) && low) take(i); }
+        const save = run.stock.some(s => s.good === 'life' && !s.sold) && low ? S.goodPrice('life') * 0.3 : 0;
+        for (;;) { // the ability with the most worth for its price
+          const i = idx().filter(i => run.stock[i].id && run.stock[i].price <= run.coins - save).sort((a, b) => WORTH[run.stock[b].id] / run.stock[b].price - WORTH[run.stock[a].id] / run.stock[a].price)[0];
+          if (i === undefined || WORTH[run.stock[i].id] < 5 && run.rolls < 1 && run.coins > S.rerollPrice() + run.stock[i].price || !take(i)) break; // a weak one waits for one more selection
+        }
+        if (res.picks.length === had && run.rolls < 3 && likely(0.2) && again()) continue; // nothing good here: look further before spending on small things
+        for (const g of ['life', 'shield', 'freeze', 'time']) { const i = at(g); if (i >= 0 && can(i) && run.stock[i].price < run.coins * (g === 'life' ? 1 : 0.5)) take(i); }
+        // another selection when it is likely to bring something useful that can still be paid for
+        if (!likely(0.33) || !again()) break;
       }
-      for (const g of ['life', 'shield', 'freeze', 'time']) { const i = run.stock.findIndex(s => s.good === g); if (i >= 0 && can(i) && run.stock[i].price < run.coins * (g === 'life' ? 1 : 0.5)) take(i); }
     }
     ready(); S.leaveShop();
   }
   window.playRun = o => {
     const rnd = rng(o.seed * 7 + 3), real = Math.random; Math.random = rng(o.seed * 11 + 5); // repeatable: the bot's own dice, apart from those of particles and sounds
     G.shake = 0;
-    const R = { noise: 0, dodges: 0, o }, res = { rooms: [], picks: [], bad: 0, maxParts: 0, maxBalls: 0, maxShots: 0, hits: 0, purse: [], spent: 0 };
+    const R = { noise: 0, dodges: 0, o }, res = { rooms: [], picks: [], bad: 0, maxParts: 0, maxBalls: 0, maxShots: 0, hits: 0, purse: [], spent: 0, rolls: 0, rollCost: 0 };
     try {
       S.setMode(o.shop ? 'shop' : 'rogue'); S.setDifficulty(o.diff || 'normal'); S.startGame();
       G.run.seed = o.seed; G.run.room = o.from || 1; G.run.ups = { ...(o.ups || {}) }; G.lives = o.lives || G.lives;

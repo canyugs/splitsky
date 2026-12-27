@@ -84,46 +84,55 @@
   #shop.open{display:flex}
   #shop.open .box{animation:shopIn .45s}
   @keyframes shopIn{from{opacity:0}}
-  #shop .box{margin:auto;width:100%;max-width:880px;display:flex;flex-direction:column;gap:10px}
-  #shop header{display:flex;align-items:center;gap:12px;font-size:15px}
-  #shop h2{margin:0;font-size:22px}
-  #shopNext{flex:1;color:#c3caec;font-weight:600}
+  #shop .box{margin:auto;width:100%;height:100%;max-width:880px;max-height:460px;display:flex;flex-direction:column;gap:12px}
+  #shop header{display:flex;align-items:center;gap:14px}
+  #shopNext{flex:1;font-size:20px;font-weight:800;white-space:nowrap}
   #shop .have{display:flex;align-items:center;gap:5px;font-size:20px}
   #shop .have svg{width:20px;height:20px;fill:#ff5c86}
   #shop .gold{color:#ffd76a}
   .coin{display:inline-block;width:.72em;height:.72em;border-radius:50%;background:#ffc94d;box-shadow:inset 0 0 0 .1em #ffc94d,inset 0 0 0 .19em #a86f00;flex:none}
-  #shopGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-  #shop .card{appearance:none;border:0;border-radius:14px;padding:10px;min-width:0;min-height:128px;font:inherit;color:#e8ecff;text-align:left;background:#1a2142;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent);
-    display:flex;flex-direction:column;gap:6px;cursor:pointer;touch-action:pan-y}
+  #shopGrid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:12px}
+  #shop .card{appearance:none;border:0;border-radius:18px;padding:14px 8px;min-width:0;min-height:112px;font:inherit;color:#e8ecff;background:#1a2142;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 60%,transparent);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;touch-action:pan-y}
   #shop .card:focus,#shop .btn:focus{outline:none}
   #shop .card:focus-visible,#shop .btn:focus-visible{outline:3px solid #fff;outline-offset:1px}
-  #shop .card svg{width:26px;height:26px;flex:none}
-  #shop .card svg,#shopOwn svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-  #shop .top{display:flex;align-items:center;gap:7px}
-  #shop .top b{font-size:16px;white-space:nowrap}
-  #shop .tag{margin-left:auto;font-style:normal;font-size:12px;color:var(--c);white-space:nowrap}
-  #shop .tx{flex:1;font-size:14px;line-height:1.4;color:#cdd4f5}
-  #shop .bot{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
-  #shop .price{display:flex;align-items:center;gap:5px;font-size:18px;font-weight:800;color:#ffd76a}
-  #shop .why{color:#ff9fb6;font-weight:700}
-  #shop .card.no{background:#151a34;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.1)}
-  #shop .card.no .top,#shop .card.no .tx,#shop .card.no .price{opacity:.55}
-  #shop .card.sold .why{color:#5fd4b4}
+  #shop .ic{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--c);margin-bottom:8px}
+  #shop .ic svg{width:84px;height:84px}
+  #shop .ic svg,#shopOwn svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #shop .dots{display:flex;min-height:7px;justify-content:center;gap:4px}
+  #shop .dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.25)}
+  #shop .dots i.on{background:var(--c)}
+  #shop .card b{font-size:22px;white-space:nowrap}
+  #shop .tx{font-size:16px;color:#cdd4f5;white-space:nowrap}
+  #shop .price{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:24px;font-weight:800;color:#ffd76a;white-space:nowrap}
+  #shop .card.no{background:#151a34;box-shadow:inset 0 0 0 2px rgba(255,255,255,.1)}
+  #shop .card.no>*{opacity:.42}
+  #shop .card.sold{background:none;box-shadow:inset 0 0 0 2px rgba(255,255,255,.1)}
+  #shop .card.sold .price{color:#5fd4b4}
   #shop .shake{animation:shake .3s}
   @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-  #shopOwn{display:flex;flex-wrap:wrap;gap:4px 12px;min-height:22px;font-size:13px;color:#c3caec}
-  #shopOwn span{display:flex;align-items:center;gap:4px;white-space:nowrap}
-  #shopOwn svg{width:18px;height:18px}
-  #shopOwn em{font-style:normal;color:#9aa3c7}
+  #shopOwn{display:flex;gap:6px;height:34px}
+  #shopOwn span[role]{flex:0 1 27px;min-width:0;color:var(--c)}
+  #shopOwn svg{display:block;width:100%;aspect-ratio:1;box-sizing:border-box;padding:1px;border:1.5px solid;border-radius:7px;background:rgba(10,12,28,.6)}
+  #shopOwn .dots{min-height:4px;margin-top:3px;gap:3px}
+  #shopOwn .dots i{width:4px;height:4px}
   #shop footer{display:flex;gap:10px}
   #shop footer .btn{height:50px;font-size:17px;font-weight:700;padding:0 16px;gap:6px;touch-action:pan-y}
   #shopSet{width:50px;padding:0!important;flex:none}
   #shopRoll.no{opacity:.5}
   #shop #shopGo{flex:1;background:#5fd4b4;color:#0d1122;font-size:20px;font-weight:800}
   #shop p{margin:0;font-size:13px;color:#9aa3c7;text-align:center}
-  @media (max-width:619px){#shopGrid{grid-template-columns:1fr 1fr;gap:8px} #shop header{gap:9px}}
-  @media (max-width:619px) and (max-height:700px){#shop .card{min-height:106px;padding:8px;gap:3px} #shop .tx{font-size:13px;line-height:1.3} #shop .box{gap:7px} #shop footer .btn{height:46px}}
-  @media (orientation:landscape) and (max-height:520px){#shop .card{min-height:108px;padding:8px;gap:3px} #shop .tx{font-size:13px;line-height:1.3} #shop .box{gap:7px} #shopGrid{gap:8px} #shop h2{font-size:18px} #shop footer .btn{height:44px}}
+  @media (max-width:619px){ /* rows instead of columns: icon, name and effect, price */
+    #shop .box{max-height:760px}
+    #shopGrid{grid-template-columns:1fr}
+    #shop .card{display:grid;grid-template-columns:auto 1fr auto;align-content:center;justify-items:start;gap:4px 16px;padding:12px 18px;text-align:left}
+    #shop .ic{grid-row:1/3;margin:0} #shop .ic .dots:empty{display:none} #shop .ic svg{width:84px;height:84px}
+    #shop .card b{align-self:end} #shop .tx{grid-column:2/4;align-self:start;font-size:17px}
+    #shop .price{grid-column:3;grid-row:1;align-self:end;margin:0;font-size:24px}
+  }
+  @media (max-width:389px){#shop .card{column-gap:12px;padding:10px 14px} #shop .ic svg{width:64px;height:64px} #shop .card b{font-size:21px} #shop .tx{font-size:16px} #shop .price{font-size:21px} #shopOwn{gap:4px}}
+  @media (min-width:1000px) and (min-height:640px){#shop .box{max-width:1080px;max-height:620px;gap:16px} #shopGrid{gap:18px} #shop .ic svg{width:132px;height:132px} #shop .card b{font-size:30px} #shop .tx{font-size:20px} #shop .price{font-size:32px;margin-top:14px} #shopNext,#shop .have{font-size:24px}}
+  @media (orientation:landscape) and (max-height:520px){#shop .box{gap:8px} #shop .card{padding:8px 6px;gap:3px} #shop .ic{gap:4px;margin-bottom:3px} #shop .ic svg{width:60px;height:60px} #shop .card b{font-size:19px} #shop .tx{font-size:15px} #shop .price{margin-top:3px;font-size:20px} #shop footer .btn{height:44px}}
   #help .panel{padding-top:0;max-width:420px}
   #help header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;background:#1a2142;padding:10px 0 6px}
   #help header h2{margin:0}
@@ -161,11 +170,11 @@
 </div>
 <div id="shop" role="dialog" aria-modal="true" aria-label="商店">
   <div class="box">
-    <header><h2>商店</h2><span id="shopNext"></span><span class="have"><svg viewBox="0 0 24 24" aria-label="命"><path d="M12 20C4 14 3 10 3 8a4.500 4.500 0 0 1 9-1a4.500 4.500 0 0 1 9 1c0 2-1 6-9 12z"/></svg><b id="shopLives"></b></span><span class="have" aria-live="polite"><i class="coin"></i><b id="shopCoins" class="gold"></b></span></header>
+    <header><span id="shopNext"></span><span class="have"><svg viewBox="0 0 24 24" aria-label="命"><path d="M12 20C4 14 3 10 3 8a4.500 4.500 0 0 1 9-1a4.500 4.500 0 0 1 9 1c0 2-1 6-9 12z"/></svg><b id="shopLives"></b></span><span class="have" aria-live="polite"><i class="coin"></i><b id="shopCoins" class="gold"></b></span></header>
     <div id="shopGrid"></div>
     <div id="shopOwn"></div>
     <footer><button class="btn" id="shopSet" aria-label="設定" title="設定"><svg viewBox="0 0 24 24"><path style="fill:currentColor;stroke-width:1" fill-rule="evenodd" d="M9.9 4.4L10.2 1.4L13.8 1.4L14.1 4.4L15.9 5.1L18.2 3.2L20.8 5.8L18.9 8.1L19.6 9.9L22.6 10.2L22.6 13.8L19.6 14.1L18.9 15.9L20.8 18.2L18.2 20.8L15.9 18.9L14.1 19.6L13.8 22.6L10.2 22.6L9.9 19.6L8.1 18.9L5.8 20.8L3.2 18.2L5.1 15.9L4.4 14.1L1.4 13.8L1.4 10.2L4.4 9.9L5.1 8.1L3.2 5.8L5.8 3.2L8.1 5.1zM12 8.4a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0-7.2z"/></svg></button><button class="btn" id="shopRoll"></button><button class="btn" id="shopGo">下一關</button></footer>
-    <p class="dsk">方向鍵選，Enter 買，或直接按 1～8　·　R 換一批　·　N 下一關</p>
+    <p class="dsk">1–3 買　R 換一批　N 下一關</p>
   </div>
 </div>
 <div id="settings" class="modal" role="dialog" aria-modal="true" aria-label="設定">
@@ -1608,18 +1617,26 @@ const SHOP_PLATS = [ // every 5th level uses the next one, the others are open
 ];
 const COINS = { pop: 1, clear: 15, level: 1, time: 20 }; // per pop, per clear, extra per level number, for all of the time left (half of it: half)
 const SHOP_UPS = { ...UPS, // the upgrades of the roguelike mode, plus the dodge, which that mode has from the start
-  guard: { ...UPS.guard, lv: ['每關開始時送一面護盾'] },
-  roll: { name: '閃避', col: '#8df0c0', lv: ['學會翻滾閃避，翻滾時不會受傷'], icon: 'M20 12a8 8 0 1 1-3-6.200M20 3v4h-4M9 12h6' },
+  roll: { name: '閃避', col: '#8df0c0', icon: 'M20 12a8 8 0 1 1-3-6.200M20 3v4h-4M9 12h6' },
 };
+const SHOP_TEXT = { // one line on a phone: about 10 characters at most
+  roll: ['翻滾時不會受傷'], combo: ['連續命中越射越快', '加速得更快'], swift: ['更快能再次閃避', '閃避更快，跑更快'], gather: ['分裂後的球聚在一起'],
+  pierce: ['光束穿過平台和球', '一次穿過更多球'], slow: ['打破小球就全場變慢', '變慢的時間更長'], trail: ['閃避留影，球碰就破', '殘影留得更久'],
+  wall: ['光束變牆，球碰就破', '光牆停得更久'], heavy: ['每第 4 下縮球兩級', '每第 3 下縮球兩級'], twin: ['多射一道光束', '再多射一道光束'],
+  arc: ['每兩次命中電另一顆', '每次命中電另一顆'], blast: ['分裂時炸到旁邊的球', '爆炸範圍更大'], guard: ['每關送一面護盾'],
+};
+for (const id in SHOP_TEXT) SHOP_UPS[id] = { ...SHOP_UPS[id], lv: SHOP_TEXT[id] };
 const UP_PRICE = { roll: 30, combo: 40, swift: 45, gather: 45, pierce: 50, slow: 55, trail: 55, wall: 60, heavy: 60, twin: 65, arc: 75, blast: 80, guard: 160 };
-const ECON = { lv2: 1.9, more: 1.5, hell: 1.25 }; // second level, and what the price is multiplied by for every level already owned; everything on Challenge
+const ECON = { lv2: 1.9, more: 1.6, hell: 0.85 }; // second level, and what the price is multiplied by for every level already owned; everything on Challenge
 const GOODS = { // used up in the next level. price(level, how many bought in this run)
   life:   { name: '補命', col: '#ff5c86', text: '多一條命', price: (n, k) => Math.round(50 * 1.8 ** k), icon: 'M12 20C4 14 3 10 3 8a4.500 4.500 0 0 1 9-1a4.500 4.500 0 0 1 9 1c0 2-1 6-9 12z' },
-  shield: { name: '護盾', col: '#5fd4b4', text: '擋下一次碰撞，用掉才會消失', price: n => 20 + 8 * n, icon: 'M12 2l8 3.500c0 8-3 13-8 16.500c-5-3.500-8-8.500-8-16.500z' },
-  freeze: { name: '開場暫停', col: '#b9a8ff', text: '下一關開始時，球和倒數停住 5 秒', price: n => 16 + 6 * n, icon: 'M12 2v20M3.500 7l17 10M20.500 7l-17 10' },
+  shield: { name: '護盾', col: '#5fd4b4', text: '擋下一次碰撞', price: n => 20 + 8 * n, icon: 'M12 2l8 3.500c0 8-3 13-8 16.500c-5-3.500-8-8.500-8-16.500z' },
+  freeze: { name: '開場暫停', col: '#b9a8ff', text: '下一關開場停 5 秒', price: n => 16 + 6 * n, icon: 'M12 2v20M3.500 7l17 10M20.500 7l-17 10' },
   time:   { name: '加時間', col: '#ffc94d', text: '下一關多 15 秒', price: n => 8 + 2 * n, icon: 'M12 4a9 9 0 1 0 .1 0M12 8v5l3 2M9 1h6' },
 };
-const FREEZE_START = 5, TIME_MORE = 15, SHOP_SLOTS = 8;
+const FREEZE_START = 5, TIME_MORE = 15, SHOP_SLOTS = 3;
+const DRAW = { life: 2, good: 1.5, roll: 2, up: 1, alone: 4 }; // how often something is drawn, compared with the others. alone: the shield on Challenge, which has no spare lives
+const REROLL = { from: 5, step: 1.6 }; // price of another selection, and what it is multiplied by each time in the same shop
 const inShop = () => !!(game.run && game.run.shop);
 const canDodge = () => !!game.run && (!game.run.shop || has('roll') > 0);
 const shopSize = i => i < SHOP_ADD.length ? SHOP_ADD[i] : SHOP_ADD[SHOP_ADD.length - SHOP_LOOP + (i - SHOP_ADD.length) % SHOP_LOOP];
@@ -1664,28 +1681,40 @@ const upPrice = id => {
   return Math.round(shopRate() * UP_PRICE[id] * (has(id) ? ECON.lv2 : 1) * ECON.more ** own);
 };
 const goodPrice = k => Math.round(shopRate() * GOODS[k].price(game.run.room, game.run.bought[k] || 0));
-const rerollPrice = () => 6 * 2 ** game.run.rolls;
-function stockUps() { // the abilities on offer; the ones that improve the dodge only come after it
-  const R = game.run, rnd = seeded(R.seed, R.room, R.rolls, 55), out = [];
-  const left = Object.keys(SHOP_UPS).filter(id => has(id) < upMax(id) && (has('roll') || (id !== 'trail' && id !== 'swift')));
-  const n = SHOP_SLOTS - R.stock.filter(s => s.good).length;
-  while (out.length < n && left.length) out.push(left.splice(Math.floor(rnd() * left.length), 1)[0]);
-  R.stock = R.stock.filter(s => s.good).concat(out.map(id => ({ id, price: upPrice(id) })));
+const rerollPrice = () => Math.round(REROLL.from * REROLL.step ** game.run.rolls);
+function shopPool() { // everything that would be of use now. The abilities that improve the dodge only come after it
+  const R = game.run, p = game.player;
+  const goods = Object.keys(GOODS).filter(k => k === 'life' ? D().maxLives > 1 && game.lives < D().maxLives : !R.next[k] && !(k === 'shield' && (p.shield || has('guard'))));
+  const ups = Object.keys(SHOP_UPS).filter(id => has(id) < upMax(id) && (has('roll') || (id !== 'trail' && id !== 'swift')));
+  return goods.map(good => ({ good, price: goodPrice(good) })).concat(ups.map(id => ({ id, price: upPrice(id) })));
+}
+function drawStock() { // 3 different things by weighted chance. A draw is repeated if it is dull: the same 3 again, only items, or nothing affordable
+  const R = game.run, rnd = seeded(R.seed, R.room, R.rolls, 55), key = s => s.good || s.id, before = R.stock.map(key).sort().join();
+  const weight = s => s.good === 'shield' && D().maxLives === 1 ? DRAW.alone : s.good ? DRAW[s.good] || DRAW.good : DRAW[s.id] || DRAW.up;
+  for (let n = 0; n < 30; n++) {
+    const left = shopPool(), out = [], cheap = left.some(s => s.price <= R.coins), ups = left.some(s => s.id);
+    while (out.length < SHOP_SLOTS && left.length) {
+      let x = rnd() * left.reduce((a, s) => a + weight(s), 0), i = 0;
+      while (i < left.length - 1 && (x -= weight(left[i])) > 0) i++;
+      out.push(left.splice(i, 1)[0]);
+    }
+    const keys = out.map(key);
+    R.stock = out;
+    if (keys.slice().sort().join() !== before && (!ups || out.some(s => s.id)) && (!cheap || out.some(s => s.price <= R.coins)) && !(keys.includes('shield') && keys.includes('guard'))) return;
+  }
 }
 function openShop() {
   const R = game.run;
-  R.rolls = 0; R.early = -1; shopNote = null;
-  R.stock = Object.keys(GOODS).filter(k => k !== 'life' || D().maxLives > 1).map(good => ({ good, price: goodPrice(good) }));
-  stockUps();
+  R.rolls = 0; R.rolledAt = -1; R.early = -1; shopNote = null; R.stock = [];
+  drawStock();
   game.parts = []; game.texts = []; setState('shop'); Snd.play('offer'); renderShop();
   shopEl.scrollTop = 0; syncButtons();
 }
 // '' when it can be bought, otherwise why not
 function shopBlock(s) {
-  if (s.sold) return '已買';
-  if (s.good === 'life' && game.lives >= D().maxLives) return '命已滿';
-  if (s.good === 'shield' && (game.player.shield || has('guard'))) return '已有護盾';
-  return s.price > game.run.coins ? `還差 ${s.price - game.run.coins}` : '';
+  if (s.sold) return 'sold';
+  if (s.good === 'life' && game.lives >= D().maxLives) return 'full';
+  return s.price > game.run.coins ? 'poor' : '';
 }
 function shopReady() { // presses left over from the level or the result panel do nothing
   const R = game.run, t = game.stateT;
@@ -1713,8 +1742,9 @@ function buy(i) {
 function reroll() {
   if (!shopReady()) return false;
   const R = game.run, c = rerollPrice();
+  if (game.stateT - R.rolledAt < 0.35) return false; // a double press pays once
   if (c > R.coins) { Snd.play('deny'); return false; }
-  R.coins -= c; R.rolls++; stockUps(); Snd.play('ui'); renderShop();
+  R.coins -= c; R.rolls++; R.rolledAt = game.stateT; drawStock(); Snd.play('ui'); renderShop();
   return true;
 }
 function leaveShop() {
@@ -1727,26 +1757,25 @@ function leaveShop() {
 // --- the shop itself is ordinary HTML, so it uses the whole screen and stays inside the safe area
 const shopEl = document.getElementById('shop'), shopGrid = document.getElementById('shopGrid');
 let shopNote = null;
-const icon = (d, col) => `<svg viewBox="-2 -2 28 28" style="color:${col}" aria-hidden="true"><path d="${d}"/></svg>`;
+const icon = d => `<svg viewBox="-1 -1 26 26" aria-hidden="true"><path d="${d}"/></svg>`;
 function renderShop() {
   const R = game.run, n = R.room + 1;
   document.getElementById('shopCoins').textContent = R.coins;
-  document.getElementById('shopNext').textContent = `第 ${n} 關有 ${n} 顆球`;
+  document.getElementById('shopNext').textContent = `下一關 ${n} 顆球`;
   document.getElementById('shopLives').textContent = game.lives;
   const keep = [...shopGrid.children].indexOf(document.activeElement);
+  const dots = id => `<span class="dots">${Array.from({ length: upMax(id) }, (_, i) => `<i${i < has(id) ? ' class="on"' : ''}></i>`).join('')}</span>`; // like the icons in the game
   shopGrid.innerHTML = R.stock.map((s, i) => {
-    const U = s.good ? GOODS[s.good] : SHOP_UPS[s.id], lv = s.good ? 0 : has(s.id) - (s.sold ? 1 : 0), why = shopBlock(s), text = s.good ? U.text : U.lv[lv];
-    const tag = s.good ? '道具' : lv ? `升到 ${lv + 1} 級` : '能力';
-    return `<button class="card${why ? ' no' : ''}${s.sold ? ' sold' : ''}" data-i="${i}" aria-disabled="${!!why}" aria-label="${U.name}，${text}，${s.price} 金幣${why ? '，' + why : ''}" style="--c:${U.col}">` +
-      `<span class="top">${icon(U.icon, U.col)}<b>${U.name}</b><i class="tag">${tag}</i></span><span class="tx">${text}</span>` +
-      `<span class="bot"><span class="price"><i class="coin"></i>${s.price}</span><span class="why">${why}</span></span></button>`;
+    const U = s.good ? GOODS[s.good] : SHOP_UPS[s.id], why = shopBlock(s), text = s.good ? U.text : U.lv[has(s.id) - (s.sold ? 1 : 0)];
+    return `<button class="card${s.sold ? ' sold' : why ? ' no' : ''}" data-i="${i}" aria-disabled="${!!why}" aria-label="${U.name}，${text}，${s.sold ? '已買' : s.price + ' 金幣' + (why === 'poor' ? '，買不起' : '')}" style="--c:${U.col}">` +
+      `<span class="ic">${icon(U.icon)}${s.good ? '<span class="dots"></span>' : dots(s.id)}</span><b>${U.name}</b><span class="tx">${text}</span>` +
+      `<span class="price">${s.sold ? '已買' : `<i class="coin"></i>${s.price}`}</span></button>`;
   }).join('');
   if (keep >= 0 && shopGrid.children[keep]) shopGrid.children[keep].focus(); // the list can get shorter
   if (shopNote && performance.now() - shopNote[1] < 100 && shopGrid.children[shopNote[0]]) shopGrid.children[shopNote[0]].classList.add('shake');
-  const own = Object.keys(R.ups);
-  document.getElementById('shopOwn').innerHTML = own.length ? own.map(id => `<span title="${SHOP_UPS[id].name}">${icon(SHOP_UPS[id].icon, SHOP_UPS[id].col)}${SHOP_UPS[id].name}${upMax(id) > 1 ? ' ' + R.ups[id] : ''}</span>`).join('') : '<em>還沒有能力</em>';
-  const rr = document.getElementById('shopRoll'), more = R.stock.some(s => s.id);
-  rr.innerHTML = `換一批<i class="coin"></i>${rerollPrice()}`; rr.classList.toggle('no', rerollPrice() > R.coins); rr.style.visibility = more ? '' : 'hidden';
+  document.getElementById('shopOwn').innerHTML = Object.keys(R.ups).map(id => `<span style="--c:${SHOP_UPS[id].col}" role="img" aria-label="${SHOP_UPS[id].name} ${R.ups[id]}">${icon(SHOP_UPS[id].icon)}${dots(id)}</span>`).join('');
+  const rr = document.getElementById('shopRoll');
+  rr.innerHTML = `換一批<i class="coin"></i>${rerollPrice()}`; rr.classList.toggle('no', rerollPrice() > R.coins);
 }
 // a press counts only when it starts and ends on the same button; a scroll cancels it
 let shopDown = null;
@@ -2222,7 +2251,7 @@ requestAnimationFrame(frame);
 
 // test / debug hook (read-only use recommended)
 window.Splitsky = { ROOMS, ROOM_TABLE, UPS, UP_IDS, DODGE, CHAIN, MAX_PARTS, makeRoom, roomFault, makeChoices, openChoices, pickUpgrade, dodge, hitBall, popsOf, setMode, modePills, cardRects, endButtons, keys, touch, enterRoom, nextLevel, stepBall,
-  SHOP_ADD, SHOP_PLATS, SHOP_UPS, UP_PRICE, GOODS, COINS, SHOP_PACE, ECON, shopSpeed, shopSize, shopBalls, makeShopLevel, openShop, buy, reroll, leaveShop, shopBlock, upPrice, goodPrice, rerollPrice, renderShop, canDodge,
+  SHOP_ADD, SHOP_PLATS, SHOP_UPS, UP_PRICE, GOODS, COINS, SHOP_PACE, ECON, DRAW, REROLL, SHOP_TEXT, shopPool, shopSpeed, shopSize, shopBalls, makeShopLevel, openShop, buy, reroll, leaveShop, shopBlock, upPrice, goodPrice, rerollPrice, renderShop, canDodge,
   diffPills, Snd, SFX, Music, TRACKS, FORM, LOOP, SECTION, drawBall, getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, BUILD, checkUpdate };
 })();
 </script>

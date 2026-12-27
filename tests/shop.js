@@ -19,6 +19,8 @@ module.exports = async function shopSuite(browser, { URL, OUT, check, input, sim
     R.seed = 7; R.room = n; R.ups = { ...ups }; S.loadLevel(n - 1, true); R.coins = coins; S.openShop();
     if (stock) { R.stock = stock.map(k => S.GOODS[k] ? { good: k, price: S.goodPrice(k) } : { id: k, price: S.upPrice(k) }); S.renderShop(); }
   }, n, coins, stock, ups || {});
+  // other things on sale, everything else as it is
+  const restock = (p, stock) => p.evaluate(stock => { const S = Splitsky; S.game.run.stock = stock.map(k => S.GOODS[k] ? { good: k, price: S.goodPrice(k) } : { id: k, price: S.upPrice(k) }); S.renderShop(); }, stock);
   const parts = [], heavy = [];
 
   // ---- 1. keyboard, from the title to the next level
@@ -44,40 +46,43 @@ module.exports = async function shopSuite(browser, { URL, OUT, check, input, sim
     check('shop: coins arrive with every pop, plus clear and time bonus', c.first === 1 && c.mid > 0 && c.st === 'clear' && c.coins === c.want && c.g.time === Math.round(20 * c.frac), JSON.stringify(c));
     check('shop: nothing drops on the field', c.items === 0);
     await age(p, 0.9); await p.keyboard.press('Enter'); await p.waitForFunction(() => Splitsky.game.state === 'shop');
-    await p.evaluate(() => { Splitsky.openShop(); for (const code of ['Digit4', 'Enter', 'KeyN', 'Digit4', 'KeyN']) { Splitsky.game.stateT += 0.15; document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true })); } }); // too early
+    await p.evaluate(() => { Splitsky.openShop(); for (const code of ['Digit1', 'Enter', 'KeyR', 'Digit2', 'KeyN']) { Splitsky.game.stateT += 0.15; document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true })); } }); // too early
     v = await view(p);
     check('shop: keys pressed right after it opens do nothing', v.st === 'shop' && v.coins === c.coins, JSON.stringify(v));
 
-    await shopAt(p, 4, 500, ['life', 'shield', 'freeze', 'time', 'twin', 'arc', 'roll', 'pierce']); await age(p, 1.2);
+    await shopAt(p, 4, 500, ['shield', 'twin', 'arc']); await age(p, 1.2);
     const pr = await p.evaluate(() => Splitsky.game.run.stock.map(s => s.price));
-    await p.keyboard.press('Digit5'); await p.keyboard.press('Digit5'); await p.keyboard.press('Digit5');
+    await p.keyboard.press('Digit2'); await p.keyboard.press('Digit2'); await p.keyboard.press('Digit2');
     v = await view(p);
-    check('shop: buying takes the price once, however often the key is pressed', v.coins === 500 - pr[4] && v.ups.twin === 1, JSON.stringify([v.coins, pr]));
-    const dearer = await p.evaluate(() => Splitsky.game.run.stock[5].price);
-    check('shop: every ability makes the next one dearer', dearer > pr[5], `${pr[5]} -> ${dearer}`);
-    await p.keyboard.press('Digit2'); await p.keyboard.press('Digit3'); await p.keyboard.press('Digit4');
+    check('shop: buying takes the price once, however often the key is pressed', v.coins === 500 - pr[1] && v.ups.twin === 1, JSON.stringify([v.coins, pr]));
+    const dearer = await p.evaluate(() => Splitsky.game.run.stock[2].price);
+    check('shop: every ability makes the next one dearer', dearer > pr[2], `${pr[2]} -> ${dearer}`);
+    await p.keyboard.press('Digit1'); await restock(p, ['life', 'freeze', 'time']); const pr2 = await p.evaluate(() => Splitsky.game.run.stock.map(s => s.price));
+    await p.keyboard.press('Digit2'); await p.keyboard.press('Digit3'); await p.keyboard.press('Digit4'); await p.keyboard.press('Digit5');
     const left = await view(p), base = await p.evaluate(() => Splitsky.makeShopLevel(7, 5).time);
     await p.keyboard.press('KeyN'); await p.waitForFunction(() => Splitsky.game.state === 'ready');
     v = await view(p);
-    check('shop: next level has one more ball, money, lives and abilities carry over', v.room === 5 && v.balls === 5 && v.coins === left.coins && v.coins === 500 - pr[4] - pr[1] - pr[2] - pr[3] && v.lives === left.lives && v.ups.twin === 1, JSON.stringify(v));
+    check('shop: next level has one more ball, money, lives and abilities carry over', v.room === 5 && v.balls === 5 && v.coins === left.coins && v.coins === 500 - pr[1] - pr[0] - pr2[1] - pr2[2] && v.lives === left.lives && v.ups.twin === 1, JSON.stringify(v));
     check('shop: shield, pause and time work in the next level', v.shield && v.freeze === 5 && v.time === Math.ceil(base) + 15 && !Object.keys(v.next).length, JSON.stringify([v, base]));
     await p.evaluate(() => { const S = Splitsky; S.game.player.shield = false; S.loadLevel(5, true); });
     v = await view(p);
     check('shop: they work only once', !v.shield && !(v.freeze > 0), JSON.stringify(v));
 
     // arrows and Enter, a held key, too little money
-    await shopAt(p, 4, 60, ['life', 'shield', 'freeze', 'time', 'guard', 'arc']); await age(p, 1.2);
-    await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
+    await shopAt(p, 4, 60, ['time', 'freeze', 'guard']); await age(p, 1.2);
+    await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
     const at = await p.evaluate(() => document.activeElement.dataset.i), cost = await p.evaluate(() => Splitsky.goodPrice('freeze'));
     await p.keyboard.down('Enter'); await p.keyboard.down('Enter'); await p.keyboard.down('Enter'); await p.keyboard.up('Enter');
     v = await view(p);
-    check('shop: arrows choose, Enter buys once, also when held', at === '2' && v.coins === 60 - cost && v.next.freeze === true && v.st === 'shop', JSON.stringify([at, cost, v]));
-    const no = await p.evaluate(() => { const S = Splitsky, n = []; const f = S.Snd.play; S.Snd.play = function (k, ...a) { n.push(k); return f.call(this, k, ...a); }; S.buy(4); S.Snd.play = f; const e = document.querySelector('#shopGrid .card[data-i="4"]'); return { n, dim: e.classList.contains('no'), why: e.textContent.includes('還差') }; });
+    check('shop: arrows choose, Enter buys once, also when held', at === '1' && v.coins === 60 - cost && v.next.freeze === true && v.st === 'shop', JSON.stringify([at, cost, v]));
+    const no = await p.evaluate(() => { const S = Splitsky, n = []; const f = S.Snd.play; S.Snd.play = function (k, ...a) { n.push(k); return f.call(this, k, ...a); }; S.buy(2); S.Snd.play = f; const e = document.querySelector('#shopGrid .card[data-i="2"]'); return { n, dim: e.classList.contains('no') && +getComputedStyle(e.firstChild).opacity < 0.6, plain: e.textContent === '護盾回充' + S.SHOP_TEXT.guard[0] + S.upPrice('guard') }; });
     v = await view(p);
-    check('shop: too expensive is visible, sounds different and takes nothing', no.n.includes('deny') && !no.n.includes('buy') && no.dim && no.why && v.coins === 60 - cost && !v.ups.guard, JSON.stringify(no));
-    await p.keyboard.press('KeyR');
-    const rr = await p.evaluate(() => ({ c: Splitsky.game.run.coins, price: Splitsky.rerollPrice(), goods: Splitsky.game.run.stock.filter(s => s.good).length, n: Splitsky.game.run.stock.length }));
-    check('shop: another selection costs money, and more each time', rr.c === 60 - cost - 6 && rr.price === 12 && rr.goods === 4 && rr.n === 8, JSON.stringify(rr));
+    check('shop: too expensive is dimmed without any words, sounds different and takes nothing', no.n.includes('deny') && !no.n.includes('buy') && no.dim && no.plain && v.coins === 60 - cost && !v.ups.guard, JSON.stringify(no));
+    const sold = await p.evaluate(() => { const e = document.querySelectorAll('#shopGrid .card')[1]; return [e.classList.contains('sold'), e.textContent.includes('已買'), Splitsky.game.run.stock.length]; });
+    check('shop: a bought card says so and is not filled again', sold[0] && sold[1] && sold[2] === 3, JSON.stringify(sold));
+    await p.keyboard.press('KeyR'); await p.keyboard.press('KeyR'); await p.keyboard.down('KeyR'); await p.keyboard.down('KeyR'); await p.keyboard.up('KeyR');
+    const rr = await p.evaluate(() => ({ c: Splitsky.game.run.coins, price: Splitsky.rerollPrice(), sold: Splitsky.game.run.stock.some(s => s.sold), n: document.querySelectorAll('#shopGrid .card').length }));
+    check('shop: another selection is paid once on a double or held press, costs more next time, and fills all 3 places', rr.c === 60 - cost - 5 && rr.price === 8 && !rr.sold && rr.n === 3, JSON.stringify(rr));
 
     // rules of the prices
     const rules = await p.evaluate(() => {
@@ -86,13 +91,38 @@ module.exports = async function shopSuite(browser, { URL, OUT, check, input, sim
       R.bought = {}; let l = S.goodPrice('life'); for (let k = 1; k < 9; k++) { R.bought.life = k; if (S.goodPrice('life') < l * 1.7) bad.push('life price'); l = S.goodPrice('life'); }
       for (const id in S.SHOP_UPS) R.ups[id] = S.SHOP_UPS[id].lv.length;
       S.openShop(); if (R.stock.some(s => s.id)) bad.push('finished ability offered');
-      G.lives = 5; R.stock = [{ good: 'life', price: 1 }]; R.coins = 99; if (S.shopBlock(R.stock[0]) !== '命已滿') bad.push('life above the limit');
-      for (let seed = 1; seed < 80; seed++) { R.seed = seed; R.ups = {}; S.openShop(); const ids = R.stock.map(s => s.id || s.good); if (new Set(ids).size !== 8) bad.push('double offer'); if (ids.includes('trail') || ids.includes('swift')) bad.push('needs the dodge first'); }
-      S.setDifficulty('hell'); S.openShop(); if (R.stock.some(s => s.good === 'life')) bad.push('life on challenge');
+      G.lives = 5; R.stock = [{ good: 'life', price: 1 }]; R.coins = 99; if (S.shopBlock(R.stock[0]) !== 'full') bad.push('life above the limit');
+      // what is drawn: 2400 selections per difficulty, with rerolls
+      const key = s => s.good || s.id;
+      for (const d of ['normal', 'hell']) {
+        S.setDifficulty(d); const seen = {}; let same = 0, items = 0, dear = 0, n = 0;
+        for (let seed = 1; seed <= 600; seed++) {
+          R.seed = seed; R.room = 1 + seed % 15; R.bought = {}; R.next = {}; G.lives = d === 'hell' ? 1 : 3; G.player.shield = false; R.ups = seed % 2 ? {} : { roll: 1, slow: 2, twin: 1 }; R.coins = 100000; S.openShop();
+          let last = '';
+          for (let k = 0; k < 4; k++) {
+            if (k) { G.stateT += 1; R.early = -1; const c = R.coins, pay = S.rerollPrice(); if (!S.reroll() || R.coins !== c - pay) bad.push('reroll price'); }
+            const ids = R.stock.map(key), now = ids.slice().sort().join(); n++;
+            if (ids.length !== 3 || new Set(ids).size !== 3) bad.push('not 3 different things');
+            if (d === 'hell' && ids.includes('life')) bad.push('life on challenge');
+            if (R.ups.slow && ids.includes('slow')) bad.push('finished ability offered');
+            if (!R.ups.roll && (ids.includes('trail') || ids.includes('swift'))) bad.push('needs the dodge first');
+            if (now === last) same++; if (R.stock.every(s => s.good)) items++; last = now;
+            for (const i of ids) seen[i] = (seen[i] || 0) + 1;
+          }
+          R.coins = 40; S.openShop(); if (S.shopPool().some(s => s.price <= 40) && !R.stock.some(s => s.price <= 40)) dear++;
+        }
+        if (same) bad.push(d + ' same selection again ' + same); if (items) bad.push(d + ' only items ' + items); if (dear > 12) bad.push(d + ' nothing affordable ' + dear);
+        for (const k of [...Object.keys(S.GOODS), ...Object.keys(S.SHOP_UPS)]) if (!(d === 'hell' && k === 'life') && (seen[k] || 0) < n * 0.03) bad.push(`${d} ${k} is rare: ${seen[k] || 0} of ${n}`);
+      }
+      { // bought stays bought until the next selection
+        S.setDifficulty('normal'); R.ups = {}; R.next = {}; R.coins = 100000; R.seed = 3; S.openShop(); G.stateT = 5; const a = R.stock.map(key).join();
+        for (let i = 0; i < 3; i++) { S.buy(i); S.buy(i); } if (R.stock.map(key).join() !== a || !R.stock.every(s => s.sold)) bad.push('filled again after buying');
+        G.stateT = 9; S.reroll(); if (R.stock.length !== 3 || R.stock.some(s => s.sold)) bad.push('not filled by a new selection');
+      }
       S.setDifficulty('normal');
       return bad;
     });
-    check('shop: price steps, highest levels, offers', rules.length === 0, rules.join(', '));
+    check('shop: prices, 3 different things each time, no life on Challenge, nothing finished, everything turns up', rules.length === 0, [...new Set(rules)].slice(0, 6).join(', '));
 
     // time up: the coins of the attempt are taken back
     const tu = await p.evaluate(() => { const S = Splitsky, G = S.game; S.startGame(); G.run.coins = 50; G.run.room = 3; S.loadLevel(2, true); S.setState('playing'); S.hitBall(G.balls[0], 0); const mid = G.run.coins; G.player.invuln = 0; G.time = 0.001; for (let i = 0; i < 60 * 6 && !(G.state === 'ready' && i > 20); i++) S.update(1 / 60); return { mid, after: G.run.coins, lives: G.lives, room: G.run.room, st: G.state, n: G.balls.length }; });
@@ -118,20 +148,34 @@ module.exports = async function shopSuite(browser, { URL, OUT, check, input, sim
     await shopAt(p, 12, 9999, null, { roll: 1, twin: 1, arc: 2, slow: 1, combo: 2, gather: 1 }); await age(p, 1.2);
     const m = await p.evaluate(() => {
       const box = document.getElementById('shop'), bad = [], small = [];
-      for (const e of box.querySelectorAll('button, h2, #shopNext, #shopOwn span, .card *')) {
+      for (const e of box.querySelectorAll('button, #shopNext, #shopOwn span, .card *')) {
         const r = e.getBoundingClientRect(); if (!r.width) continue;
         if (r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight + 0.5) bad.push('outside ' + e.textContent.slice(0, 8));
         if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth) bad.push('cut ' + e.textContent.slice(0, 8));
         if (e.tagName === 'BUTTON' && (r.height < 44 || r.width < 44)) small.push('target ' + e.id);
-        if (e.textContent && parseFloat(getComputedStyle(e).fontSize) < (e.className === 'tx' ? 13 : 12)) small.push('text ' + e.className);
+        if (e.textContent && parseFloat(getComputedStyle(e).fontSize) < (e.className === 'tx' ? 14 : 13)) small.push('text ' + e.className);
       }
       const c = [...box.querySelectorAll('.card')].map(e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }), g = document.getElementById('shopGo').getBoundingClientRect();
       return { bad, small, c, go: [g.left + g.width / 2, g.top + g.height / 2], scroll: box.scrollHeight > box.clientHeight + 1, text: document.getElementById('shopNext').textContent, n: c.length };
     });
-    check(`shop: everything on one screen, readable, big enough to press (${name})`, !m.bad.length && !m.small.length && !m.scroll && m.n === 8 && m.text === '第 13 關有 13 顆球', JSON.stringify([m.bad, m.small, m.scroll, m.text]));
+    check(`shop: everything on one screen, readable, big enough to press (${name})`, !m.bad.length && !m.small.length && !m.scroll && m.n === 3 && m.text === '下一關 13 顆球', JSON.stringify([m.bad, m.small, m.scroll, m.text]));
     await p.screenshot({ path: `${OUT}/shop-${name}.png` });
-    const price = await p.evaluate(() => Splitsky.game.run.stock[4].price);
-    await press(...m.c[4]); await press(...m.c[4]);
+    // every product at every level, affordable or not: one line, inside its card, nothing on top of each other, no sums or labels
+    const all = await p.evaluate(() => {
+      const S = Splitsky, G = S.game, R = G.run, keep = [R.stock, R.coins, R.ups], bad = [], things = Object.keys(S.GOODS).map(k => [k, 0]).concat(...Object.keys(S.SHOP_UPS).map(k => S.SHOP_UPS[k].lv.map((_, i) => [k, i])));
+      for (const coins of [0, 99999]) for (const [k, lv] of things) {
+        R.ups = lv ? { [k]: lv } : {}; R.coins = coins; R.stock = [S.GOODS[k] ? { good: k, price: 8888 } : { id: k, price: 8888 }, { good: 'time', price: 9 }, { good: 'shield', price: 9 }]; S.renderShop();
+        const e = document.querySelector('#shopGrid .card'), c = e.getBoundingClientRect(), box = q => { const g = document.createRange(); g.selectNodeContents(e.querySelector(q)); return g.getBoundingClientRect(); }, r = ['.ic', 'b', '.tx', '.price'].map(box);
+        r.forEach((a, i) => { if (a.left < c.left + 4 || a.right > c.right - 4 || a.top < c.top + 4 || a.bottom > c.bottom - 4) bad.push(k + lv + ' leaves the card'); r.slice(i + 1).forEach(b => { if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4) bad.push(k + lv + ' overlaps'); }); });
+        const t = e.querySelector('.tx'); if (r[2].height > parseFloat(getComputedStyle(t).fontSize) * 1.7) bad.push(k + lv + ' two lines');
+        if (t.textContent.replace(/[ \d]/g, '').length > 10 || /還差|道具|能力|Lv/.test(document.getElementById('shop').textContent)) bad.push(k + lv + ' words');
+      }
+      [R.stock, R.coins, R.ups] = keep; S.renderShop();
+      return { n: things.length, bad: [...new Set(bad)].slice(0, 6) };
+    });
+    check(`shop: every card is one short line that fits, without labels or missing coins (${name})`, all.n > 20 && !all.bad.length, JSON.stringify(all));
+    const price = await p.evaluate(() => Splitsky.game.run.stock[1].price);
+    await press(...m.c[1]); await press(...m.c[1]);
     let v = await view(p);
     check(`shop: a double press buys once (${name})`, v.coins === 9999 - price && v.st === 'shop', `${v.coins} price ${price}`);
     await press(...m.go); await press(...m.go);
