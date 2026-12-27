@@ -57,7 +57,7 @@ An endless run with a shop. Level 1 opens with 1 ball, and every level opens wit
 
 | Item (next level only, except the life) | Price after level n |
 | --- | --- |
-| 補命: one more life (not sold on Challenge) | 50, then ×1.8 for each one bought |
+| 補命: one more life (not sold on Challenge) | 50, then ×1.8 for each one bought, 999 at most |
 | 護盾: stops the next hit | 20 + 8n |
 | 開場暫停: balls and timer stand still for the first 5 s | 16 + 6n |
 | 加時間: 15 s more | 8 + 2n |
@@ -69,10 +69,12 @@ An endless run with a shop. Level 1 opens with 1 ball, and every level opens wit
 | 輕裝 (needs 閃避) | 45 | 雙管 | 65 |
 | 聚攏 | 45 | 跳電 | 75 |
 | 穿透光束 | 50 | 裂爆 | 80 |
-| 慢動作 | 55 | 護盾回充 | 160 |
+| 慢動作 | 55 | 護盾回充 (every 3rd level) | 130 |
 | 殘影 (needs 閃避) | 55 | | |
 
-A second level costs ×1.9, and every ability level already owned makes all abilities ×1.6 dearer. On Challenge everything costs ×0.85, because one hit ends the run and no lives are sold. The numbers live in `COINS`, `UP_PRICE`, `ECON`, `GOODS`, `DRAW`, `REROLL`, `SHOP_ADD`, `SHOP_PACE` and `SHOP_TIME`.
+A second level costs ×1.5. Every ability level already owned adds 60% of the first price, so prices grow in a straight line, and no ability costs more than 100 + 10 per level number (999 at most). That is about 1.5 to 3 levels of coins at any point of a run. On Challenge everything costs ×0.85, because one hit ends the run and no lives are sold. The numbers live in `COINS`, `UP_PRICE`, `ECON`, `GOODS`, `DRAW`, `REROLL`, `SHOP_ADD`, `SHOP_PACE`, `SHOP_TIME` and `SHOP_FX`.
+
+Up to level 20 the abilities do the same as in the roguelike mode. After that their duration, reach and speed bonuses shrink slowly by (20 / level)^1.5, because otherwise a run that owns everything would never end. When every ability is finished the shop sells items only. It still shows three cards; something that is already in hand is dimmed, and 換一批 is off when nothing else is left to show.
 
 ## Difficulty
 

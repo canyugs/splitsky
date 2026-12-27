@@ -87,8 +87,8 @@ module.exports = async function shopSuite(browser, { URL, OUT, check, input, sim
     // rules of the prices
     const rules = await p.evaluate(() => {
       const S = Splitsky, G = S.game, R = G.run, bad = [];
-      R.ups = {}; const one = S.upPrice('twin'); R.ups = { twin: 1 }; if (S.upPrice('twin') <= one * 1.5) bad.push('second level not dearer');
-      R.bought = {}; let l = S.goodPrice('life'); for (let k = 1; k < 9; k++) { R.bought.life = k; if (S.goodPrice('life') < l * 1.7) bad.push('life price'); l = S.goodPrice('life'); }
+      R.ups = {}; const one = S.upPrice('twin'); R.ups = { twin: 1 }; if (S.upPrice('twin') < one * 1.5) bad.push('second level not dearer');
+      R.bought = {}; let l = S.goodPrice('life'); for (let k = 1; k < 9; k++) { R.bought.life = k; if (S.goodPrice('life') < Math.min(999, l * 1.7) || S.goodPrice('life') > 999) bad.push('life price'); l = S.goodPrice('life'); }
       for (const id in S.SHOP_UPS) R.ups[id] = S.SHOP_UPS[id].lv.length;
       S.openShop(); if (R.stock.some(s => s.id)) bad.push('finished ability offered');
       G.lives = 5; R.stock = [{ good: 'life', price: 1 }]; R.coins = 99; if (S.shopBlock(R.stock[0]) !== 'full') bad.push('life above the limit');
@@ -123,6 +123,55 @@ module.exports = async function shopSuite(browser, { URL, OUT, check, input, sim
       return bad;
     });
     check('shop: prices, 3 different things each time, no life on Challenge, nothing finished, everything turns up', rules.length === 0, [...new Set(rules)].slice(0, 6).join(', '));
+
+    // abilities stay within reach: 0 to 22 levels owned, both difficulties. Income: a pop per coin, the clear bonus, a third of the time bonus
+    const eco = await p.evaluate(() => {
+      const S = Splitsky, G = S.game, R = G.run, bad = [], out = {}, all = Object.keys(S.SHOP_UPS).flatMap(id => S.SHOP_UPS[id].lv.map(() => id));
+      for (const d of ['normal', 'hell']) { S.setDifficulty(d); for (const n of [1, 5, 10, 15, 20, 30, 60, 200]) {
+        R.room = n; let last = null, top = 0; const pay = S.makeShopLevel(7, n).balls.reduce((a, b) => a + S.popsOf(b[0]), 0) + S.COINS.clear + n + 7;
+        for (let own = 0; own < all.length; own++) {
+          R.ups = {}; for (const id of all.slice(0, own)) R.ups[id] = (R.ups[id] || 0) + 1;
+          const now = Object.fromEntries(Object.keys(S.SHOP_UPS).map(id => [id, S.upPrice(id)]));
+          for (const id in now) { if (!(now[id] > 0 && now[id] <= 999)) bad.push(`${d} ${n} ${id} ${now[id]}`); if (last && now[id] < last[id]) bad.push('cheaper with more'); top = Math.max(top, now[id]); }
+          last = now;
+        }
+        if (n >= 5 && n <= 60 && top > pay * 3.5) bad.push(`${d} level ${n}: ${top} for ${pay} a level`);
+        if (n <= 20) out[d + n] = [pay, top];
+      } }
+      S.setDifficulty('normal'); return { bad: bad.slice(0, 5), out };
+    });
+    check('shop: no ability costs more than 999 or about 3 levels of coins, however many are owned', eco.bad.length === 0, JSON.stringify(eco));
+
+    // every ability finished: always 3 cards, never a gap, also with the items in hand, and no paying for a selection that cannot change
+    const full = await p.evaluate(() => {
+      const S = Splitsky, G = S.game, bad = [], seen = new Set();
+      for (const d of ['normal', 'hell']) for (let room = 20; room < 26; room++) for (const lives of d === 'hell' ? [1] : [3, S.DIFFS.normal.maxLives]) for (const shield of [false, true]) {
+        S.setDifficulty(d); S.setMode('shop'); S.startGame(); const R = G.run; R.room = room; for (const id in S.SHOP_UPS) R.ups[id] = S.SHOP_UPS[id].lv.length;
+        S.loadLevel(room - 1, true); G.lives = lives; G.player.shield = shield; R.coins = 5000; S.openShop();
+        for (let k = 0; k < 8; k++) {
+          const w = `${d} ${room} ${lives} ${shield} ${k}: `, cards = [...document.querySelectorAll('#shopGrid .card')], keys = R.stock.map(s => s.good);
+          if (cards.length !== 3 || new Set(keys).size !== 3 || keys.includes(undefined)) bad.push(w + 'cards ' + keys);
+          if (d === 'hell' && keys.includes('life')) bad.push(w + 'life on challenge');
+          if (/undefined|NaN/.test(document.getElementById('shop').innerHTML)) bad.push(w + 'broken text');
+          cards.forEach((e, i) => { const why = S.shopBlock(R.stock[i]), t = e.querySelector('.price').textContent; seen.add(why); if (t !== ({ sold: '已買', have: '已有' }[why] || String(R.stock[i].price))) bad.push(w + why + ' ' + t); });
+          G.stateT = 5 + k * 2; R.early = -1; const c = R.coins, can = S.canReroll(), price = S.rerollPrice();
+          if (k % 2) { const i = R.stock.findIndex(s => !S.shopBlock(s)); if (i >= 0 && !S.buy(i)) bad.push(w + 'cannot buy'); }
+          else if (S.reroll() !== can || R.coins !== c - (can ? price : 0) || document.getElementById('shopRoll').classList.contains('no') !== !S.canReroll()) bad.push(w + 'reroll');
+        }
+        G.stateT = 60; R.early = -1; if (!S.leaveShop() || G.balls.length !== room + 1) bad.push('cannot go on');
+      }
+      S.setDifficulty('normal'); return { bad: bad.slice(0, 5), seen: [...seen].sort() };
+    });
+    check('shop: with every ability finished there are still 3 cards, and nothing is paid for the same ones', full.bad.length === 0 && full.seen.join() === ',have,sold', JSON.stringify(full));
+
+    // the free shield comes every 3rd level here; effects shrink only late, and only in this mode
+    const fx = await p.evaluate(() => {
+      const S = Splitsky, G = S.game, at = [], v = (m, n) => { S.setMode(m); S.startGame(); G.run.ups = { guard: 1, wall: 1, twin: 2, swift: 2 }; G.run.room = n; S.loadLevel(n - 1, true); return [S.upVal('wall', 't'), S.upVal('twin', 'n'), S.upVal('swift', 'cd')]; };
+      for (let n = 1; n <= 12; n++) { v('shop', n); if (G.player.shield) at.push(n); }
+      const r = [v('shop', 5), v('shop', S.SHOP_FX.full), v('shop', 40), v('shop', 80)], g = v('rogue', 5), sh = !!G.player.shield; S.setMode('shop'); S.startGame();
+      return { at: at.join(), r, g, sh };
+    });
+    check('shop: the free shield comes every 3rd level, effects shrink slowly after level 20, the roguelike mode keeps its own', fx.at === '3,6,9,12' && fx.sh && String(fx.r[0]) === String(fx.g) && String(fx.r[1]) === String(fx.g) && fx.r[2][0] < fx.g[0] && fx.r[3][0] < fx.r[2][0] && fx.r[3][1] === fx.g[1] && fx.r[3][2] > fx.g[2] && fx.r[3][2] < 1, JSON.stringify(fx));
 
     // time up: the coins of the attempt are taken back
     const tu = await p.evaluate(() => { const S = Splitsky, G = S.game; S.startGame(); G.run.coins = 50; G.run.room = 3; S.loadLevel(2, true); S.setState('playing'); S.hitBall(G.balls[0], 0); const mid = G.run.coins; G.player.invuln = 0; G.time = 0.001; for (let i = 0; i < 60 * 6 && !(G.state === 'ready' && i > 20); i++) S.update(1 / 60); return { mid, after: G.run.coins, lives: G.lives, room: G.run.room, st: G.state, n: G.balls.length }; });
@@ -272,7 +321,8 @@ module.exports = async function shopSuite(browser, { URL, OUT, check, input, sim
     // nothing lasts for ever: single things, combinations, and a much better player
     const lists = [['life'], ['shield'], ['freeze'], ['life', 'shield', 'freeze'], ['guard', 'life'], ['arc', 'twin', 'shield'], ['slow', 'twin', 'life', 'shield'], ['wall', 'blast', 'shield', 'life'], ['roll', 'trail', 'swift', 'shield']];
     const ex = []; for (const shop of lists) for (let seed = 1; seed <= 4; seed++) ex.push({ shop, seed, casual: true }); for (let seed = 1; seed <= 8; seed++) ex.push({ shop: 'sense', seed, casual: false });
-    const e = await bots(ex, o => [o.shop + (o.casual ? '' : ' expert'), playRun({ ...o, diff: 'normal', roll: true, stop: 150 }).room]);
+    for (let seed = 1; seed <= 4; seed++) ex.push({ shop: 'sense', seed, casual: false, from: 50, full: true }); // starts at level 50 with every ability finished
+    const e = await bots(ex, o => [o.shop + (o.casual ? '' : ' expert') + (o.full ? ' with everything' : ''), playRun({ ...o, ups: o.full ? Object.fromEntries(Object.keys(Splitsky.SHOP_UPS).map(k => [k, Splitsky.SHOP_UPS[k].lv.length])) : {}, diff: 'normal', roll: true, stop: 150 }).room]);
     check('shop: no product, combination or expert bot goes on for ever', e.length === ex.length && e.every(q => q[1] < 150), 'furthest ' + e.sort((a, b) => b[1] - a[1]).slice(0, 4).join(' | '));
   });
 

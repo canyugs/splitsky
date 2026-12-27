@@ -1373,7 +1373,10 @@ const UPS = {
 const UP_IDS = Object.keys(UPS);
 const upMax = id => SHOP_UPS[id].lv.length;
 const has = id => game.run ? game.run.ups[id] || 0 : 0;
-const upVal = (id, key) => UPS[id][key][has(id) - 1];
+const upVal = (id, key) => {
+  const v = UPS[id][key][has(id) - 1], f = fxPower();
+  return f === 1 ? v : key === 'r' || key === 't' ? v * f : key === 'cd' ? 1 - (1 - v) * f : id === 'combo' || id === 'pierce' ? Math.max(1, Math.round(v * f)) : v;
+};
 const DODGE = { roll: 0.28, speed: 620, safe: 0.36, cd: 1.6 };
 const CHAIN = { depth: 2, queue: 24, perFrame: 4, delay: 0.07, targets: 3, safe: 0.25 }; // limits for effects that trigger effects
 const MAX_PARTS = 200;
@@ -1467,7 +1470,7 @@ function newRun() {
 function enterRoom() { // after loadLevel has set up the room
   const R = game.run;
   R.queue = []; R.trails = []; R.fx = []; R.slowT = 0; R.streak = 0;
-  if (has('guard')) game.player.shield = true;
+  if (guardAt(R.room)) game.player.shield = true;
   if (R.shop) enterShopLevel();
 }
 function openChoices() {
@@ -1619,17 +1622,22 @@ const COINS = { pop: 1, clear: 15, level: 1, time: 20 }; // per pop, per clear, 
 const SHOP_UPS = { ...UPS, // the upgrades of the roguelike mode, plus the dodge, which that mode has from the start
   roll: { name: '閃避', col: '#8df0c0', icon: 'M20 12a8 8 0 1 1-3-6.200M20 3v4h-4M9 12h6' },
 };
+// Without this a run that owns everything never ends. Up to level full all effects are as in the roguelike mode, later their reach and
+// duration shrink slowly while the balls grow in number. What the cards promise (which hit, how many beams) stays the same.
+const SHOP_FX = { full: 20, power: 1.5, guard: 3 }; // guard: the free shield comes every 3rd level
+const fxPower = () => !game.run.shop || game.run.room <= SHOP_FX.full ? 1 : (SHOP_FX.full / game.run.room) ** SHOP_FX.power;
+const guardAt = n => has('guard') > 0 && (!game.run.shop || n % SHOP_FX.guard === 0); // the free shield comes at level n
 const SHOP_TEXT = { // one line on a phone: about 10 characters at most
   roll: ['翻滾時不會受傷'], combo: ['連續命中越射越快', '加速得更快'], swift: ['更快能再次閃避', '閃避更快，跑更快'], gather: ['分裂後的球聚在一起'],
   pierce: ['光束穿過平台和球', '一次穿過更多球'], slow: ['打破小球就全場變慢', '變慢的時間更長'], trail: ['閃避留影，球碰就破', '殘影留得更久'],
   wall: ['光束變牆，球碰就破', '光牆停得更久'], heavy: ['每第 4 下縮球兩級', '每第 3 下縮球兩級'], twin: ['多射一道光束', '再多射一道光束'],
-  arc: ['每兩次命中電另一顆', '每次命中電另一顆'], blast: ['分裂時炸到旁邊的球', '爆炸範圍更大'], guard: ['每關送一面護盾'],
+  arc: ['每兩次命中電另一顆', '每次命中電另一顆'], blast: ['分裂時炸到旁邊的球', '爆炸範圍更大'], guard: ['每 3 關送一面護盾'],
 };
 for (const id in SHOP_TEXT) SHOP_UPS[id] = { ...SHOP_UPS[id], lv: SHOP_TEXT[id] };
-const UP_PRICE = { roll: 30, combo: 40, swift: 45, gather: 45, pierce: 50, slow: 55, trail: 55, wall: 60, heavy: 60, twin: 65, arc: 75, blast: 80, guard: 160 };
-const ECON = { lv2: 1.9, more: 1.6, hell: 0.85 }; // second level, and what the price is multiplied by for every level already owned; everything on Challenge
+const UP_PRICE = { roll: 30, combo: 40, swift: 45, gather: 45, pierce: 50, slow: 55, trail: 55, wall: 60, heavy: 60, twin: 65, arc: 75, blast: 80, guard: 130 };
+const ECON = { lv2: 1.5, more: 0.6, max: [100, 10], hell: 0.85 }; // second level; what every level already owned adds, as a part of the first price; the most an ability costs: max[0] + max[1] per level, about 3 levels of coins; everything on Challenge
 const GOODS = { // used up in the next level. price(level, how many bought in this run)
-  life:   { name: '補命', col: '#ff5c86', text: '多一條命', price: (n, k) => Math.round(50 * 1.8 ** k), icon: 'M12 20C4 14 3 10 3 8a4.500 4.500 0 0 1 9-1a4.500 4.500 0 0 1 9 1c0 2-1 6-9 12z' },
+  life:   { name: '補命', col: '#ff5c86', text: '多一條命', price: (n, k) => Math.min(999, Math.round(50 * 1.8 ** k)), icon: 'M12 20C4 14 3 10 3 8a4.500 4.500 0 0 1 9-1a4.500 4.500 0 0 1 9 1c0 2-1 6-9 12z' },
   shield: { name: '護盾', col: '#5fd4b4', text: '擋下一次碰撞', price: n => 20 + 8 * n, icon: 'M12 2l8 3.500c0 8-3 13-8 16.500c-5-3.500-8-8.500-8-16.500z' },
   freeze: { name: '開場暫停', col: '#b9a8ff', text: '下一關開場停 5 秒', price: n => 16 + 6 * n, icon: 'M12 2v20M3.500 7l17 10M20.500 7l-17 10' },
   time:   { name: '加時間', col: '#ffc94d', text: '下一關多 15 秒', price: n => 8 + 2 * n, icon: 'M12 4a9 9 0 1 0 .1 0M12 8v5l3 2M9 1h6' },
@@ -1678,13 +1686,14 @@ function shopCleared() { // coins for the level, paid at once
 const shopRate = () => game.diff === 'hell' ? ECON.hell : 1;
 const upPrice = id => {
   const own = Object.values(game.run.ups).reduce((a, b) => a + b, 0);
-  return Math.round(shopRate() * UP_PRICE[id] * (has(id) ? ECON.lv2 : 1) * ECON.more ** own);
+  return Math.round(shopRate() * Math.min(999, ECON.max[0] + ECON.max[1] * game.run.room, UP_PRICE[id] * (has(id) ? ECON.lv2 : 1) * (1 + ECON.more * own)));
 };
 const goodPrice = k => Math.round(shopRate() * GOODS[k].price(game.run.room, game.run.bought[k] || 0));
 const rerollPrice = () => Math.round(REROLL.from * REROLL.step ** game.run.rolls);
+const shieldComes = () => !!game.player.shield || guardAt(game.run.room + 1); // the next level starts with a shield anyway
 function shopPool() { // everything that would be of use now. The abilities that improve the dodge only come after it
-  const R = game.run, p = game.player;
-  const goods = Object.keys(GOODS).filter(k => k === 'life' ? D().maxLives > 1 && game.lives < D().maxLives : !R.next[k] && !(k === 'shield' && (p.shield || has('guard'))));
+  const R = game.run;
+  const goods = Object.keys(GOODS).filter(k => k === 'life' ? D().maxLives > 1 && game.lives < D().maxLives : !R.next[k] && !(k === 'shield' && shieldComes()));
   const ups = Object.keys(SHOP_UPS).filter(id => has(id) < upMax(id) && (has('roll') || (id !== 'trail' && id !== 'swift')));
   return goods.map(good => ({ good, price: goodPrice(good) })).concat(ups.map(id => ({ id, price: upPrice(id) })));
 }
@@ -1700,9 +1709,12 @@ function drawStock() { // 3 different things by weighted chance. A draw is repea
     }
     const keys = out.map(key);
     R.stock = out;
-    if (keys.slice().sort().join() !== before && (!ups || out.some(s => s.id)) && (!cheap || out.some(s => s.price <= R.coins)) && !(keys.includes('shield') && keys.includes('guard'))) return;
+    if (keys.slice().sort().join() !== before && (!ups || out.some(s => s.id)) && (!cheap || out.some(s => s.price <= R.coins)) && !(keys.includes('shield') && keys.includes('guard'))) break;
   }
+  // every ability finished and some items in hand: the free places show the items that are already there, so there is never a gap
+  for (const good of ['time', 'freeze', 'shield']) if (R.stock.length < SHOP_SLOTS && !R.stock.some(s => s.good === good)) R.stock.push({ good, price: goodPrice(good), sold: !!R.next[good] });
 }
+const canReroll = () => { const R = game.run; return shopPool().some(s => !R.stock.some(q => !q.sold && q.good === s.good && q.id === s.id)); }; // something else is left to show
 function openShop() {
   const R = game.run;
   R.rolls = 0; R.rolledAt = -1; R.early = -1; shopNote = null; R.stock = [];
@@ -1714,6 +1726,7 @@ function openShop() {
 function shopBlock(s) {
   if (s.sold) return 'sold';
   if (s.good === 'life' && game.lives >= D().maxLives) return 'full';
+  if (s.good === 'shield' && shieldComes()) return 'have';
   return s.price > game.run.coins ? 'poor' : '';
 }
 function shopReady() { // presses left over from the level or the result panel do nothing
@@ -1743,7 +1756,7 @@ function reroll() {
   if (!shopReady()) return false;
   const R = game.run, c = rerollPrice();
   if (game.stateT - R.rolledAt < 0.35) return false; // a double press pays once
-  if (c > R.coins) { Snd.play('deny'); return false; }
+  if (c > R.coins || !canReroll()) { Snd.play('deny'); return false; }
   R.coins -= c; R.rolls++; R.rolledAt = game.stateT; drawStock(); Snd.play('ui'); renderShop();
   return true;
 }
@@ -1766,16 +1779,16 @@ function renderShop() {
   const keep = [...shopGrid.children].indexOf(document.activeElement);
   const dots = id => `<span class="dots">${Array.from({ length: upMax(id) }, (_, i) => `<i${i < has(id) ? ' class="on"' : ''}></i>`).join('')}</span>`; // like the icons in the game
   shopGrid.innerHTML = R.stock.map((s, i) => {
-    const U = s.good ? GOODS[s.good] : SHOP_UPS[s.id], why = shopBlock(s), text = s.good ? U.text : U.lv[has(s.id) - (s.sold ? 1 : 0)];
-    return `<button class="card${s.sold ? ' sold' : why ? ' no' : ''}" data-i="${i}" aria-disabled="${!!why}" aria-label="${U.name}，${text}，${s.sold ? '已買' : s.price + ' 金幣' + (why === 'poor' ? '，買不起' : '')}" style="--c:${U.col}">` +
+    const U = s.good ? GOODS[s.good] : SHOP_UPS[s.id], why = shopBlock(s), text = s.good ? U.text : U.lv[has(s.id) - (s.sold ? 1 : 0)], done = { sold: '已買', have: '已有' }[why];
+    return `<button class="card${s.sold ? ' sold' : why ? ' no' : ''}" data-i="${i}" aria-disabled="${!!why}" aria-label="${U.name}，${text}，${done || s.price + ' 金幣' + (why === 'poor' ? '，買不起' : '')}" style="--c:${U.col}">` +
       `<span class="ic">${icon(U.icon)}${s.good ? '<span class="dots"></span>' : dots(s.id)}</span><b>${U.name}</b><span class="tx">${text}</span>` +
-      `<span class="price">${s.sold ? '已買' : `<i class="coin"></i>${s.price}`}</span></button>`;
+      `<span class="price">${done || `<i class="coin"></i>${s.price}`}</span></button>`;
   }).join('');
   if (keep >= 0 && shopGrid.children[keep]) shopGrid.children[keep].focus(); // the list can get shorter
   if (shopNote && performance.now() - shopNote[1] < 100 && shopGrid.children[shopNote[0]]) shopGrid.children[shopNote[0]].classList.add('shake');
   document.getElementById('shopOwn').innerHTML = Object.keys(R.ups).map(id => `<span style="--c:${SHOP_UPS[id].col}" role="img" aria-label="${SHOP_UPS[id].name} ${R.ups[id]}">${icon(SHOP_UPS[id].icon)}${dots(id)}</span>`).join('');
   const rr = document.getElementById('shopRoll');
-  rr.innerHTML = `換一批<i class="coin"></i>${rerollPrice()}`; rr.classList.toggle('no', rerollPrice() > R.coins);
+  rr.innerHTML = `換一批<i class="coin"></i>${rerollPrice()}`; rr.classList.toggle('no', rerollPrice() > R.coins || !canReroll());
 }
 // a press counts only when it starts and ends on the same button; a scroll cancels it
 let shopDown = null;
@@ -2251,7 +2264,7 @@ requestAnimationFrame(frame);
 
 // test / debug hook (read-only use recommended)
 window.Splitsky = { ROOMS, ROOM_TABLE, UPS, UP_IDS, DODGE, CHAIN, MAX_PARTS, makeRoom, roomFault, makeChoices, openChoices, pickUpgrade, dodge, hitBall, popsOf, setMode, modePills, cardRects, endButtons, keys, touch, enterRoom, nextLevel, stepBall,
-  SHOP_ADD, SHOP_PLATS, SHOP_UPS, UP_PRICE, GOODS, COINS, SHOP_PACE, ECON, DRAW, REROLL, SHOP_TEXT, shopPool, shopSpeed, shopSize, shopBalls, makeShopLevel, openShop, buy, reroll, leaveShop, shopBlock, upPrice, goodPrice, rerollPrice, renderShop, canDodge,
+  SHOP_ADD, SHOP_PLATS, SHOP_UPS, UP_PRICE, GOODS, COINS, SHOP_PACE, ECON, DRAW, REROLL, SHOP_TEXT, SHOP_FX, shopPool, shopSpeed, shopSize, shopBalls, makeShopLevel, openShop, buy, reroll, leaveShop, shopBlock, canReroll, upVal, upPrice, goodPrice, rerollPrice, renderShop, canDodge,
   diffPills, Snd, SFX, Music, TRACKS, FORM, LOOP, SECTION, drawBall, getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, BUILD, checkUpdate };
 })();
 </script>

@@ -62,6 +62,8 @@ module.exports = function installBot() {
     const take = i => { const s = run.stock[i], c = s.price; if (S.buy(i)) { res.picks.push(s.good || s.id); res.spent += c; return true; } return false; };
     const ready = () => { G.stateT = 5; run.early = -1; };
     ready(); res.purse.push(run.coins);
+    { const all = S.shopPool().filter(s => s.id).map(s => s.price).sort((a, b) => a - b), last = res.visits.reduce((a, v) => a + v.gain, 0); // what a level pays and what abilities cost now
+      res.visits.push({ n: run.room, gain: run.earned - last, own: Object.values(run.ups).reduce((a, b) => a + b, 0), all, best: run.coins }); }
     const again = () => { const c = S.rerollPrice(); G.stateT += 1; if (!S.reroll()) return false; res.rolls++; res.rollCost += c; return true; };
     if (how === 'random') { // any card it can pay for, or another selection
       while (rnd() < 0.8) { const i = idx(), k = Math.floor(rnd() * (i.length + 1)); if (k < i.length) take(i[k]); else if (!again()) break; }
@@ -93,7 +95,7 @@ module.exports = function installBot() {
   window.playRun = o => {
     const rnd = rng(o.seed * 7 + 3), real = Math.random; Math.random = rng(o.seed * 11 + 5); // repeatable: the bot's own dice, apart from those of particles and sounds
     G.shake = 0;
-    const R = { noise: 0, dodges: 0, o }, res = { rooms: [], picks: [], bad: 0, maxParts: 0, maxBalls: 0, maxShots: 0, hits: 0, purse: [], spent: 0, rolls: 0, rollCost: 0 };
+    const R = { noise: 0, dodges: 0, o }, res = { rooms: [], picks: [], bad: 0, maxParts: 0, maxBalls: 0, maxShots: 0, hits: 0, purse: [], visits: [], spent: 0, rolls: 0, rollCost: 0 };
     try {
       S.setMode(o.shop ? 'shop' : 'rogue'); S.setDifficulty(o.diff || 'normal'); S.startGame();
       G.run.seed = o.seed; G.run.room = o.from || 1; G.run.ups = { ...(o.ups || {}) }; G.lives = o.lives || G.lives;
