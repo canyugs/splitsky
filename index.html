@@ -79,6 +79,51 @@
     #settings .row{margin-top:6px}
     #help .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
   }
+  #shop{position:fixed;inset:0;z-index:5;display:none;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:linear-gradient(#1b2550,#262a5c);box-sizing:border-box;
+    padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  #shop.open{display:flex}
+  #shop.open .box{animation:shopIn .45s}
+  @keyframes shopIn{from{opacity:0}}
+  #shop .box{margin:auto;width:100%;max-width:880px;display:flex;flex-direction:column;gap:10px}
+  #shop header{display:flex;align-items:center;gap:12px;font-size:15px}
+  #shop h2{margin:0;font-size:22px}
+  #shopNext{flex:1;color:#c3caec;font-weight:600}
+  #shop .have{display:flex;align-items:center;gap:5px;font-size:20px}
+  #shop .have svg{width:20px;height:20px;fill:#ff5c86}
+  #shop .gold{color:#ffd76a}
+  .coin{display:inline-block;width:.72em;height:.72em;border-radius:50%;background:#ffc94d;box-shadow:inset 0 0 0 .1em #ffc94d,inset 0 0 0 .19em #a86f00;flex:none}
+  #shopGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  #shop .card{appearance:none;border:0;border-radius:14px;padding:10px;min-width:0;min-height:128px;font:inherit;color:#e8ecff;text-align:left;background:#1a2142;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent);
+    display:flex;flex-direction:column;gap:6px;cursor:pointer;touch-action:pan-y}
+  #shop .card:focus,#shop .btn:focus{outline:none}
+  #shop .card:focus-visible,#shop .btn:focus-visible{outline:3px solid #fff;outline-offset:1px}
+  #shop .card svg{width:26px;height:26px;flex:none}
+  #shop .card svg,#shopOwn svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  #shop .top{display:flex;align-items:center;gap:7px}
+  #shop .top b{font-size:16px;white-space:nowrap}
+  #shop .tag{margin-left:auto;font-style:normal;font-size:12px;color:var(--c);white-space:nowrap}
+  #shop .tx{flex:1;font-size:14px;line-height:1.4;color:#cdd4f5}
+  #shop .bot{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
+  #shop .price{display:flex;align-items:center;gap:5px;font-size:18px;font-weight:800;color:#ffd76a}
+  #shop .why{color:#ff9fb6;font-weight:700}
+  #shop .card.no{background:#151a34;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.1)}
+  #shop .card.no .top,#shop .card.no .tx,#shop .card.no .price{opacity:.55}
+  #shop .card.sold .why{color:#5fd4b4}
+  #shop .shake{animation:shake .3s}
+  @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  #shopOwn{display:flex;flex-wrap:wrap;gap:4px 12px;min-height:22px;font-size:13px;color:#c3caec}
+  #shopOwn span{display:flex;align-items:center;gap:4px;white-space:nowrap}
+  #shopOwn svg{width:18px;height:18px}
+  #shopOwn em{font-style:normal;color:#9aa3c7}
+  #shop footer{display:flex;gap:10px}
+  #shop footer .btn{height:50px;font-size:17px;font-weight:700;padding:0 16px;gap:6px;touch-action:pan-y}
+  #shopSet{width:50px;padding:0!important;flex:none}
+  #shopRoll.no{opacity:.5}
+  #shop #shopGo{flex:1;background:#5fd4b4;color:#0d1122;font-size:20px;font-weight:800}
+  #shop p{margin:0;font-size:13px;color:#9aa3c7;text-align:center}
+  @media (max-width:619px){#shopGrid{grid-template-columns:1fr 1fr;gap:8px} #shop header{gap:9px}}
+  @media (max-width:619px) and (max-height:700px){#shop .card{min-height:106px;padding:8px;gap:3px} #shop .tx{font-size:13px;line-height:1.3} #shop .box{gap:7px} #shop footer .btn{height:46px}}
+  @media (orientation:landscape) and (max-height:520px){#shop .card{min-height:108px;padding:8px;gap:3px} #shop .tx{font-size:13px;line-height:1.3} #shop .box{gap:7px} #shopGrid{gap:8px} #shop h2{font-size:18px} #shop footer .btn{height:44px}}
   #help .panel{padding-top:0;max-width:420px}
   #help header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;background:#1a2142;padding:10px 0 6px}
   #help header h2{margin:0}
@@ -114,6 +159,15 @@
   </div>
   <div id="zone"></div>
 </div>
+<div id="shop" role="dialog" aria-modal="true" aria-label="商店">
+  <div class="box">
+    <header><h2>商店</h2><span id="shopNext"></span><span class="have"><svg viewBox="0 0 24 24" aria-label="命"><path d="M12 20C4 14 3 10 3 8a4.500 4.500 0 0 1 9-1a4.500 4.500 0 0 1 9 1c0 2-1 6-9 12z"/></svg><b id="shopLives"></b></span><span class="have" aria-live="polite"><i class="coin"></i><b id="shopCoins" class="gold"></b></span></header>
+    <div id="shopGrid"></div>
+    <div id="shopOwn"></div>
+    <footer><button class="btn" id="shopSet" aria-label="設定" title="設定"><svg viewBox="0 0 24 24"><path style="fill:currentColor;stroke-width:1" fill-rule="evenodd" d="M9.9 4.4L10.2 1.4L13.8 1.4L14.1 4.4L15.9 5.1L18.2 3.2L20.8 5.8L18.9 8.1L19.6 9.9L22.6 10.2L22.6 13.8L19.6 14.1L18.9 15.9L20.8 18.2L18.2 20.8L15.9 18.9L14.1 19.6L13.8 22.6L10.2 22.6L9.9 19.6L8.1 18.9L5.8 20.8L3.2 18.2L5.1 15.9L4.4 14.1L1.4 13.8L1.4 10.2L4.4 9.9L5.1 8.1L3.2 5.8L5.8 3.2L8.1 5.1zM12 8.4a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0-7.2z"/></svg></button><button class="btn" id="shopRoll"></button><button class="btn" id="shopGo">下一關</button></footer>
+    <p class="dsk">方向鍵選，Enter 買，或直接按 1～8　·　R 換一批　·　N 下一關</p>
+  </div>
+</div>
 <div id="settings" class="modal" role="dialog" aria-modal="true" aria-label="設定">
   <div class="panel">
     <h2>設定</h2>
@@ -132,7 +186,8 @@
     <header><h2>怎麼玩</h2><button class="btn small" id="hClose" aria-label="關閉說明" title="關閉（Esc）"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <p>打中球會一分為二，打到最小才會消失。時間內清光所有球就過關，別被球碰到。</p>
     <p class="more"><b>強化闖關</b>：連闖 6 間，每清一間選一個強化，命用完就重來。</p>
-    <p class="more"><b>閃避</b>（強化闖關才有）：<span class="tch">手指往上快滑</span><span class="dsk">按 Shift 或 ↓</span>，翻滾時不會受傷。</p>
+    <p class="more"><b>越打越多</b>：從 1 顆球開始，每關多 1 顆。打球賺金幣，過關後到商店買道具和能力。</p>
+    <p class="more"><b>閃避</b>（強化闖關，或在商店買到）：<span class="tch">手指往上快滑</span><span class="dsk">按 Shift 或 ↓</span>，翻滾時不會受傷。</p>
     <div class="cols">
       <div><h3>道具</h3><ul id="helpItems"></ul></div>
       <div><h3>操作</h3>
@@ -303,6 +358,9 @@ const SFX = {
   slow:       { pri: 1, gap: 0.3, max: 1, len: 0.4, fn: k => tone(k, 880, 0.4, 'triangle', 0.16, 330) },
   offer:      { pri: 1, gap: 0.2, max: 1, len: 0.5, fn: k => seq(k, [440, 587, 880], 0.09, 0.26, 'sine', 0.2) },
   pick:       { pri: 1, gap: 0.1, max: 1, len: 0.4, fn: k => { seq(k, [587, 784, 1175], 0.07, 0.2, 'triangle', 0.2); tone(k, 1760, 0.3, 'sine', 0.08, null, 0.16); } },
+  // shop mode
+  buy:        { pri: 1, gap: 0.05, max: 2, len: 0.4, fn: k => { seq(k, [1175, 1568], 0.07, 0.12, 'triangle', 0.2); tone(k, 2349, 0.3, 'sine', 0.1, null, 0.14); } },
+  deny:       { pri: 1, gap: 0.1, max: 1, len: 0.3, fn: k => [0, 0.13].forEach(d => tone(k, 208, 0.11, 'square', 0.12, 175, d)) },
   // interface
   ui:      { pri: 1, gap: 0.03, max: 2, len: 0.06, fn: k => tone(k, 740, 0.06, 'sine', 0.13) },
   step:    { pri: 1, gap: 0.03, max: 2, len: 0.04, fn: k => tone(k, 1200, 0.04, 'sine', 0.12) },
@@ -458,14 +516,14 @@ const Music = {
   want() { // what should be playing right now
     if (!this.on || Snd.muted || document.hidden) return null;
     const s = game.state;
-    return s === 'title' ? 'title' : s === 'ready' || s === 'playing' ? (game.level >= 5 ? 'late' : 'game') : null;
+    return s === 'title' || s === 'shop' ? 'title' : s === 'ready' || s === 'playing' ? (game.level >= 5 ? 'late' : 'game') : null;
   },
   tick() { // called every frame
     const ac = Snd.ac;
     if (this.seg && (this.seg.ac !== ac || ac.state === 'closed')) this.stop(0);
     const w = this.want();
     if (w !== this.track) {
-      const fresh = game.state === 'title' || this.track === 'title';
+      const fresh = game.state === 'title' || this.from === 'title'; // the shop has the title track, but goes on where the level stopped
       if (this.track) this.stop(w || this.on && !Snd.muted ? 0.15 : 0.04);
       if (fresh) this.n = 0;
     }
@@ -474,7 +532,7 @@ const Music = {
     if (!this.seg) {
       this.seg = { ac, gain: ac.createGain() };
       this.seg.gain.gain.setValueAtTime(0, t); this.seg.gain.gain.linearRampToValueAtTime(1, t + 0.05);
-      this.seg.gain.connect(g.music); this.track = w; this.next = t + 0.06;
+      this.seg.gain.connect(g.music); this.track = w; this.from = game.state; this.next = t + 0.06;
     }
     const muffle = game.freezeT > 0 && game.state === 'playing';
     if (muffle !== g.muffled) { g.muffled = muffle; g.tone.frequency.cancelScheduledValues(t); g.tone.frequency.setTargetAtTime(muffle ? 480 : 16000, t, muffle ? 0.06 : 0.12); }
@@ -587,13 +645,14 @@ function buildBg(ti) {
 // a saved difficulty that no longer exists (困難, 'hard') becomes the normal one; its old records stay in storage
 if (!DIFF_KEYS.includes(store.get('splitsky.diff', 'normal'))) store.set('splitsky.diff', 'normal');
 const game = {
-  state: 'title', // title | ready | playing | paused | clear | timeup | gameover | victory | choose (picking an upgrade)
+  state: 'title', // title | ready | playing | paused | clear | timeup | gameover | victory | choose (picking an upgrade) | shop
   level: 0, score: 0, lives: 3, best: 0,
   diff: store.get('splitsky.diff', 'normal'),
   time: 0, timeMax: 0, stateT: 0, bonus: 0, freezeT: 0, shake: 0, newBest: false,
   balls: [], shots: [], items: [], parts: [], texts: [], plats: [],
   player: null, demo: [],
-  mode: store.get('splitsky.mode', 'classic') === 'rogue' ? 'rogue' : 'classic', run: null, // run: the current roguelike run, null in classic
+  mode: ['rogue', 'shop'].find(m => m === store.get('splitsky.mode', 'classic')) || 'classic', run: null, // run: the current roguelike or shop run, null in classic
+  bestLv: 0, // shop mode: the furthest level, game.best is the score of that run
 };
 function newPlayer() {
   return { x: W / 2, w: 30, h: 38, vx: 0, face: 1, cd: 0, invuln: 0, weapon: 'normal', weaponT: 0, shield: false, walk: 0,
@@ -605,10 +664,10 @@ function makeBall(s, x, dir, y) {
     rot: Math.random() * 6, hitT: 1, hitA: 0 }; // visual only: roll angle, time since last impact, impact normal angle
 }
 function loadLevel(i, keepPlayer) {
-  const L = game.run ? makeRoom(game.run.seed, game.run.room) : LEVELS[i];
+  const L = inShop() ? makeShopLevel(game.run.seed, game.run.room) : game.run ? makeRoom(game.run.seed, game.run.room) : LEVELS[i];
   game.level = i;
   const k = W / BASE_W;
-  game.balls = L.balls.map(b => makeBall(b[0], b[1] * k, b[2]));
+  game.balls = L.balls.map(b => makeBall(b[0], b[1] * k, b[2], b[3]));
   game.plats = L.plats.map(p => ({ x: p[0] * k, y: p[1], w: p[2] * k, h: p[3] }));
   game.shots = []; game.items = []; game.parts = []; game.texts = [];
   game.time = game.timeMax = Math.ceil(L.time * D().time); game.freezeT = 0;
@@ -624,12 +683,13 @@ function setState(s) { game.state = s; game.stateT = 0; fireQueued = false; }
 function startGame() {
   Snd.init(); Snd.play('start');
   game.score = 0; game.lives = D().lives; game.newBest = false;
-  game.run = game.mode === 'rogue' ? newRun() : null;
+  game.run = game.mode === 'classic' ? null : newRun();
+  if (game.mode === 'shop') Object.assign(game.run, { shop: true, coins: 0, coinsAt: 0, earned: 0, gain: null, next: {}, bought: {}, stock: [], rolls: 0, early: -1, mark: 0, retry: false, rollHint: false });
   game.best = bestFor(game.diff);
   loadLevel(0, false);
 }
 function D() { return DIFFS[game.diff]; }
-function bestFor(k) { return game.mode === 'rogue' ? (store.get('splitsky.rogue.best.' + k, null) || {}).score || 0 : store.get('splitsky.best.' + k, 0); }
+function bestFor(k) { if (game.mode === 'shop') { const b = shopRecord(k); game.bestLv = b.level; return b.score; } return game.mode === 'rogue' ? (store.get('splitsky.rogue.best.' + k, null) || {}).score || 0 : store.get('splitsky.best.' + k, 0); }
 function setDifficulty(k) {
   if (!DIFF_KEYS.includes(k)) return;
   game.diff = k; game.best = bestFor(k); store.set('splitsky.diff', k);
@@ -639,13 +699,14 @@ function cycleDifficulty(d) {
   setDifficulty(DIFF_KEYS[(i + d + DIFF_KEYS.length) % DIFF_KEYS.length]);
   Snd.init(); Snd.play('ui');
 }
-game.best = bestFor(game.diff);
 function saveBest(announce) {
-  if (game.score <= game.best) return;
+  const lv = inShop() ? game.run.room : 0; // shop mode: further beats a higher score
+  if (lv ? lv < game.bestLv || (lv === game.bestLv && game.score <= game.best) : game.score <= game.best) return;
   // once per run, and only when an earlier record is beaten; the end screens play it too
   if (announce && !game.newBest && game.best > 0) Snd.play('best');
   game.best = game.score;
-  if (game.run) store.set('splitsky.rogue.best.' + game.diff, { score: game.best, room: game.run.room });
+  if (lv) { game.bestLv = lv; store.set('splitsky.shop.best.' + game.diff, { level: lv, score: game.best }); }
+  else if (game.run) store.set('splitsky.rogue.best.' + game.diff, { score: game.best, room: game.run.room });
   else store.set('splitsky.best.' + game.diff, game.best);
   game.newBest = true;
 }
@@ -681,6 +742,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && panel) { closePanel(); return; }
   if (e.code === 'KeyM' && !e.repeat) { toggleMute(); return; }
   if (e.code === 'KeyF' && !e.repeat) { toggleFullscreen(); return; }
+  if (game.state === 'shop' && !panel) { shopKey(e); return; }
   // a button reached with Tab takes Enter and Space itself; the game ignores its keys while a panel is open
   if (panel || ((e.code === 'Enter' || e.code === 'Space') && e.target.closest && e.target.closest('button'))) return;
   if (k || e.code === 'Enter') e.preventDefault();
@@ -739,7 +801,7 @@ function toggleFullscreen() {
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(t => document.addEventListener(t, () => setTimeout(resize, 60)));
 // block pinch-zoom, double-tap zoom, scrolling and long-press menus
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
-document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('.modal .panel'))) e.preventDefault(); }, { passive: false }); // panels may scroll
+document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('.modal .panel, #shop'))) e.preventDefault(); }, { passive: false }); // panels may scroll
 let lastTouchEnd = 0;
 document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouchEnd < 350) e.preventDefault(); lastTouchEnd = n; }, { passive: false });
 document.addEventListener('dblclick', e => e.preventDefault());
@@ -826,7 +888,7 @@ function openPanel(el) {
   document.getElementById('helpTouch').innerHTML = `<b>${MODES[ctl.mode].name}</b><br>${MODES[ctl.mode].hint}<br>（可在設定裡換操作方式）`;
   el.classList.add('open'); el.querySelector('.panel').scrollTop = 0; appEl.inert = true;
 }
-function closePanel() { settingsEl.classList.remove('open'); helpEl.classList.remove('open'); appEl.inert = false; Snd.play('close'); }
+function closePanel() { settingsEl.classList.remove('open'); helpEl.classList.remove('open'); appEl.inert = game.state === 'shop'; Snd.play('close'); }
 for (const ty in ITEM) {
   const li = document.createElement('li'), c = document.createElement('canvas'), keep = ctx;
   c.width = c.height = 72; ctx = c.getContext('2d'); ctx.scale(3, 3); drawItemIcon(ty, 12, 12, 20); ctx = keep;
@@ -919,7 +981,7 @@ appEl.addEventListener('pointerdown', e => {
   const P = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: 0, role: 'fire', path: [{ x: e.clientX, y: e.clientY, t: performance.now() }], flicked: 0, wait: 0, mute: false };
   if (movePtr === null) { P.role = 'move'; movePtr = e.pointerId; }
   ptrs.set(e.pointerId, P);
-  if (game.run && ctl.mode === 'dragtap' && P.role === 'fire') P.wait = P.t0; // may still become a flick, see releaseTaps
+  if (canDodge() && ctl.mode === 'dragtap' && P.role === 'fire') P.wait = P.t0; // may still become a flick, see releaseTaps
   else if ((ctl.mode === 'drag' || P.role === 'fire') && st === 'playing') fireQueued = true;
   updateTouchFire();
 });
@@ -931,7 +993,7 @@ appEl.addEventListener('pointermove', e => {
     touch.dx += (e.clientX - P.x) * (W / r.width) * ctl.dragSens;
   }
   P.x = e.clientX; P.y = e.clientY;
-  if (game.run && game.state === 'playing') trackFlick(P, e.clientX, e.clientY, performance.now());
+  if (canDodge() && game.state === 'playing') trackFlick(P, e.clientX, e.clientY, performance.now());
   P.moved = Math.max(P.moved, Math.abs(e.clientX - P.x0) + Math.abs(e.clientY - P.y0));
 });
 const ptrUp = e => {
@@ -962,6 +1024,7 @@ function syncButtons() {
   bp.classList.toggle('on', game.state === 'paused'); bp.classList.toggle('gone', !canPause()); // keeps its place, so nothing moves
   document.getElementById('pauseIcon').innerHTML = game.state === 'paused' ? '<path fill="currentColor" d="M8 5.5v13l10.5-6.5z"/>' : '<path d="M9 6v12M15 6v12" stroke-width="3"/>';
   syncSettings(); syncZone();
+  shopEl.classList.toggle('open', game.state === 'shop'); if (!panelOpen()) appEl.inert = game.state === 'shop';
   document.getElementById('ver').classList.toggle('on', game.state === 'title');
   if (game.state === 'paused') toastEl.classList.remove('on'); // it would cover the pause text
   if (game.state !== 'playing' && game.state !== 'ready') resetTouch();
@@ -1046,7 +1109,9 @@ function popBall(i, drop = 1) {
   game.balls.splice(i, 1);
   const S = SIZES[b.s];
   game.score += S.pts;
-  popText(b.x, b.y - S.r, '+' + S.pts, BCOL[b.s][1]);
+  const paid = inShop() ? (popsOf(b.s) - (ns >= 0 ? 2 * popsOf(ns) : 0)) * COINS.pop : 0; // a level always holds the same number of coins
+  if (paid) { game.run.coins += paid; game.run.earned += paid; }
+  popText(b.x, b.y - S.r, '+' + (paid || S.pts), paid ? '#ffd76a' : BCOL[b.s][1]); game.texts[game.texts.length - 1].coin = !!paid;
   burst(b.x, b.y, BCOL[b.s][0], 6 + b.s * 2, 140 + b.s * 30);
   const full = game.run && game.parts.length > MAX_PARTS - 2;
   if (b.s === 0 && !full) game.parts.push({ disc: true, x: b.x, y: b.y, r: S.r, life: 0.16, max: 0.16, col: BCOL[0][1] }); // smallest: shrinks away
@@ -1061,7 +1126,7 @@ function popBall(i, drop = 1) {
       game.balls.push(c); kids.push(c);
     }
   }
-  if (Math.random() < D().drop * (game.run ? ROGUE_DROP : 1)) spawnItem(b.x, b.y);
+  if (!inShop() && Math.random() < D().drop * (game.run ? ROGUE_DROP : 1)) spawnItem(b.x, b.y);
   return kids;
 }
 function spawnItem(x, y, type) {
@@ -1099,6 +1164,7 @@ function hurtPlayer() {
 }
 function nextLevel() {
   if (game.bonus > 0 && game.run) { game.score += game.bonus; game.bonus = 0; saveBest(); }
+  if (inShop()) { openShop(); return; }
   if (game.run && game.run.room < ROOMS) { openChoices(); return; }
   Snd.play('ui');
   if (game.run || game.level + 1 >= LEVELS.length) { saveBest(); setState('victory'); Snd.play('win'); return; }
@@ -1130,14 +1196,14 @@ function stepShots(dt) {
 }
 function update(dt) {
   game.stateT += dt;
-  if (game.state === 'choose') return; // everything stands still
+  if (game.state === 'choose' || game.state === 'shop') return; // everything stands still
   if (game.shake > 0) game.shake = Math.max(0, game.shake - dt);
   updateFx(dt);
   const st = game.state;
   if (st === 'title') { updateDemo(dt); return; }
   if ((st === 'gameover' || st === 'victory') && game.newBest && game.stateT >= 1.4 && game.stateT - dt < 1.4) Snd.play('best');
   if (st === 'paused' || st === 'gameover' || st === 'victory') return;
-  if (st === 'ready') { updatePlayer(dt, false); if (game.stateT > 1.6) { setState('playing'); Snd.play('go'); } return; }
+  if (st === 'ready') { updatePlayer(dt, false); if (game.stateT > 1.6) { setState('playing'); Snd.play('go'); if (game.run) game.run.rollHint = false; } return; }
   if (st === 'clear') {
     // tally bonus into score
     if (game.bonus > 0 && game.stateT > 0.6) {
@@ -1150,7 +1216,7 @@ function update(dt) {
     if (game.stateT > (game.run ? 2.4 : 5)) nextLevel();
     return;
   }
-  if (st === 'timeup') { if (game.stateT > 2) { if (game.lives <= 0) { saveBest(); setState('gameover'); Snd.play('over'); } else loadLevel(game.level, true); } return; }
+  if (st === 'timeup') { if (game.stateT > 2) { if (game.lives <= 0) { saveBest(); setState('gameover'); Snd.play('over'); } else { if (inShop()) { game.run.earned -= game.run.coins - game.run.coinsAt; game.run.coins = game.run.coinsAt; game.run.retry = true; } loadLevel(game.level, true); } } return; }
 
   // playing
   const p = game.player;
@@ -1179,7 +1245,7 @@ function update(dt) {
     else if (was > 1 && f <= 1) Snd.play('freezeSoon');
     else if (f > 1 && Math.ceil(f * 2) !== Math.ceil(was * 2)) Snd.play('freezeTick', Math.ceil(f * 2) % 2 === 0);
   } else {
-    const sub = Math.ceil(3 * D().speed + 0.5), h = dt * D().speed * slow / sub;
+    const sp = D().speed * (inShop() ? shopSpeed(game.run.room) : 1), sub = Math.ceil(3 * sp + 0.5), h = dt * sp * slow / sub;
     for (let k = 0; k < sub; k++) for (const b of game.balls) if (game.run) stepRunBall(b, h); else stepBall(b, h, game.plats);
   }
   for (const b of game.balls) b.hitT += dt;
@@ -1210,6 +1276,7 @@ function update(dt) {
   if (game.balls.length === 0) {
     game.bonus = game.bonusMax = Math.ceil(game.time) * 10;
     game.shots = [];
+    if (inShop()) shopCleared();
     setState('clear'); Snd.play('clear');
   }
 }
@@ -1295,7 +1362,7 @@ const UPS = {
   guard:  { name: '護盾回充', col: '#5fd4b4', lv: ['每間開始時送一面護盾'], icon: 'M12 2l8 3.500c0 8-3 13-8 16.500c-5-3.500-8-8.500-8-16.500zM12 8v7M8.500 11.500h7' },
 };
 const UP_IDS = Object.keys(UPS);
-const upMax = id => UPS[id].lv.length;
+const upMax = id => SHOP_UPS[id].lv.length;
 const has = id => game.run ? game.run.ups[id] || 0 : 0;
 const upVal = (id, key) => UPS[id][key][has(id) - 1];
 const DODGE = { roll: 0.28, speed: 620, safe: 0.36, cd: 1.6 };
@@ -1314,7 +1381,7 @@ function seeded(...n) { // small seeded generator: the same numbers always give 
 }
 const popsOf = s => 2 ** (s + 1) - 1; // pops needed to get rid of a ball of size s
 // Rules for a room, checked at both world widths. Returns what is wrong, or '' when the room is fine.
-function roomFault(L) {
+function roomFault(L, startOnly) {
   for (const w of [BASE_W, 600]) {
     const k = w / BASE_W, plats = L.plats.map(p => ({ x: p[0] * k, y: p[1], w: p[2] * k, h: p[3] }));
     for (let i = 0; i < plats.length; i++) {
@@ -1326,7 +1393,7 @@ function roomFault(L) {
       }
     }
     if (plats.reduce((a, p) => a + p.w, 0) > w * 0.5) return 'too much cover';
-    const balls = L.balls.map(([s, x, d]) => ({ s, x: x * k, y: CEIL + SIZES[s].r + 30, vx: d * SIZES[s].vx, vy: 0, rot: 0, hitT: 0 }));
+    const balls = L.balls.map(([s, x, d, y]) => ({ s, x: x * k, y: y || CEIL + SIZES[s].r + 30, vx: d * SIZES[s].vx, vy: 0, rot: 0, hitT: 0 }));
     for (const b of balls) {
       const r = SIZES[b.s].r;
       if (b.x < r || b.x > w - r) return 'ball outside';
@@ -1338,10 +1405,11 @@ function roomFault(L) {
       stepBall(b, 1.3 / 120, plats, w);
       if (circleRect(b.x, b.y, SIZES[b.s].r + 14, w / 2 - 15, FLOOR - 38, 30, 38)) return 'unsafe start';
     }
+    if (startOnly) continue;
     // no hiding place: the opening balls, every smaller size from there, and every size dropped on top of
     // each platform must come out from above the platforms at least once every 6 seconds
     const from = [];
-    for (const [s, x, d] of L.balls) for (let q = s; q >= 0; q--) from.push([q, x * k, CEIL + SIZES[s].r + 30, d]);
+    for (const [s, x, d, y] of L.balls) for (let q = s; q >= 0; q--) from.push([q, x * k, y || CEIL + SIZES[s].r + 30, d]);
     for (const p of plats) for (let q = 0; q < SIZES.length; q++) for (const d of [-1, 1]) from.push([q, clamp(p.x + p.w / 2, SIZES[q].r, w - SIZES[q].r), p.y - SIZES[q].r - 2, d]);
     if (plats.length) for (const [q, x, y, d] of from) {
       const b = { s: q, x, y, vx: d * SIZES[q].vx, vy: 0, rot: 0, hitT: 0 };
@@ -1391,6 +1459,7 @@ function enterRoom() { // after loadLevel has set up the room
   const R = game.run;
   R.queue = []; R.trails = []; R.fx = []; R.slowT = 0; R.streak = 0;
   if (has('guard')) game.player.shield = true;
+  if (R.shop) enterShopLevel();
 }
 function openChoices() {
   const R = game.run;
@@ -1409,7 +1478,7 @@ function goHome() { Snd.cut(); Snd.play('ui'); game.run = null; setState('title'
 const dodgeCd = () => DODGE.cd * (has('swift') ? upVal('swift', 'cd') : 1);
 function dodge(dir) {
   const p = game.player;
-  if (!game.run || game.state !== 'playing' || p.dodgeCd > 0) return false;
+  if (!canDodge() || game.state !== 'playing' || p.dodgeCd > 0) return false;
   p.dodgeDir = dir || p.face; p.face = p.dodgeDir;
   p.rollT = DODGE.roll; p.dodgeT = DODGE.safe; p.dodgeCd = dodgeCd(); touch.dx = 0;
   if (has('trail')) game.run.trails.push({ x0: p.x, x1: p.x, t: upVal('trail', 't'), max: upVal('trail', 't'), n: upVal('trail', 'n'), open: true });
@@ -1511,6 +1580,7 @@ function stepRunShots(dt) {
 function stepRun(dt) { // timers, waiting chain effects and afterimages
   const R = game.run;
   if (R.slowT > 0) R.slowT -= dt;
+  if (R.mark > 0) R.mark -= dt;
   for (const b of game.balls) if (b.safe > 0) b.safe -= dt;
   for (const e of R.queue) e.t -= dt;
   for (let n = 0; n < CHAIN.perFrame && R.queue.length && R.queue[0].t <= 0; n++) runChain(R.queue.shift());
@@ -1526,11 +1596,188 @@ function stepRunBall(b, dt) {
   stepBall(b, dt, game.plats); b.vx = Math.sign(b.vx) * v;
 }
 
+// ---------- shop mode (越打越多): level N opens with N balls, coins from popped balls are spent in a shop after every level ----------
+// Built on the roguelike run: game.run has shop: true, room = level number, and the same upgrades, bought instead of picked.
+// SHOP_ADD: size of the ball each level adds; after the list the last SHOP_LOOP entries repeat for ever.
+const SHOP_ADD = [2, 1, 1, 0, 1, 1, 0, 2, 0, 1, 0, 0, 1, 0, 0, 2, 0, 0, 1, 0], SHOP_LOOP = 8;
+const SHOP_PACE = { from: 0.8, full: 4, more: 0.1, max: 4 }; // ball speed: slower at first, normal at level full, then a little more every level
+const shopSpeed = n => n < SHOP_PACE.full ? SHOP_PACE.from + (1 - SHOP_PACE.from) * (n - 1) / (SHOP_PACE.full - 1) : Math.min(SHOP_PACE.max, 1 + SHOP_PACE.more * (n - SHOP_PACE.full));
+const SHOP_TIME = [32, 0.65]; // seconds: base + per ball that has to be popped, before the difficulty factor
+const SHOP_PLATS = [ // every 5th level uses the next one, the others are open
+  [[330, 260, 140, 14]], [[250, 300, 90, 14], [460, 300, 90, 14]], [[300, 330, 200, 14]],
+];
+const COINS = { pop: 1, clear: 15, level: 1, time: 20 }; // per pop, per clear, extra per level number, for all of the time left (half of it: half)
+const SHOP_UPS = { ...UPS, // the upgrades of the roguelike mode, plus the dodge, which that mode has from the start
+  guard: { ...UPS.guard, lv: ['每關開始時送一面護盾'] },
+  roll: { name: '閃避', col: '#8df0c0', lv: ['學會翻滾閃避，翻滾時不會受傷'], icon: 'M20 12a8 8 0 1 1-3-6.200M20 3v4h-4M9 12h6' },
+};
+const UP_PRICE = { roll: 30, combo: 40, swift: 45, gather: 45, pierce: 50, slow: 55, trail: 55, wall: 60, heavy: 60, twin: 65, arc: 75, blast: 80, guard: 160 };
+const ECON = { lv2: 1.9, more: 1.5, hell: 1.25 }; // second level, and what the price is multiplied by for every level already owned; everything on Challenge
+const GOODS = { // used up in the next level. price(level, how many bought in this run)
+  life:   { name: '補命', col: '#ff5c86', text: '多一條命', price: (n, k) => Math.round(50 * 1.8 ** k), icon: 'M12 20C4 14 3 10 3 8a4.500 4.500 0 0 1 9-1a4.500 4.500 0 0 1 9 1c0 2-1 6-9 12z' },
+  shield: { name: '護盾', col: '#5fd4b4', text: '擋下一次碰撞，用掉才會消失', price: n => 20 + 8 * n, icon: 'M12 2l8 3.500c0 8-3 13-8 16.500c-5-3.500-8-8.500-8-16.500z' },
+  freeze: { name: '開場暫停', col: '#b9a8ff', text: '下一關開始時，球和倒數停住 5 秒', price: n => 16 + 6 * n, icon: 'M12 2v20M3.500 7l17 10M20.500 7l-17 10' },
+  time:   { name: '加時間', col: '#ffc94d', text: '下一關多 15 秒', price: n => 8 + 2 * n, icon: 'M12 4a9 9 0 1 0 .1 0M12 8v5l3 2M9 1h6' },
+};
+const FREEZE_START = 5, TIME_MORE = 15, SHOP_SLOTS = 8;
+const inShop = () => !!(game.run && game.run.shop);
+const canDodge = () => !!game.run && (!game.run.shop || has('roll') > 0);
+const shopSize = i => i < SHOP_ADD.length ? SHOP_ADD[i] : SHOP_ADD[SHOP_ADD.length - SHOP_LOOP + (i - SHOP_ADD.length) % SHOP_LOOP];
+// Ball i of a run has the same size and place in every level, so level N + 1 is level N plus one ball.
+// Each is put where it is alone, away from the player, and cannot reach the start position for 1.5 s, with any of the layouts.
+function shopBalls(seed, n) {
+  const c = shopBalls.cache; if (c.seed !== seed) { c.seed = seed; c.balls = []; }
+  while (c.balls.length < n) {
+    const i = c.balls.length, s = shopSize(i), r = SIZES[s].r, rnd = seeded(seed, i, 41); let best = null, top = -1e9;
+    for (let k = 0; k < 60 && (k < 14 || !best); k++) {
+      const left = (i + (seed & 1)) % 2 === 0, x0 = r + 12 + Math.floor(rnd() * (240 - r)), b = [s, left ? x0 : BASE_W - x0, rnd() < 0.7 === left ? -1 : 1, CEIL + r + 12 + Math.floor(rnd() * 130)];
+      const room = Math.min(200, ...c.balls.map(q => Math.hypot((q[1] - b[1]) * 0.75, q[3] - b[3]) - SIZES[q[0]].r - r));
+      if (room > top && [[], ...SHOP_PLATS].every(plats => startFault([b], plats) === '')) { best = b; top = room; }
+    }
+    c.balls.push(best || [s, i % 2 ? 660 : 140, i % 2 ? 1 : -1, CEIL + r + 30]);
+  }
+  return c.balls.slice(0, n);
+}
+shopBalls.cache = { seed: null, balls: [] };
+function startFault(balls, plats) { return roomFault({ balls, plats }, true); }
+function makeShopLevel(seed, n) {
+  const balls = shopBalls(seed, n), pops = balls.reduce((a, b) => a + popsOf(b[0]), 0);
+  return { name: '', time: SHOP_TIME[0] + SHOP_TIME[1] * pops, balls, plats: n % 5 ? [] : SHOP_PLATS[(n / 5 - 1) % SHOP_PLATS.length] };
+}
+function enterShopLevel() { // after loadLevel: what was bought for this level works once
+  const R = game.run, p = game.player;
+  R.coinsAt = R.coins; R.gain = null; R.mark = 1.2;
+  if (game.balls.length > 1 && !R.retry) game.balls[game.balls.length - 1].fresh = true;
+  if (R.next.shield) p.shield = true;
+  if (R.next.time) game.time = game.timeMax += TIME_MORE;
+  if (R.next.freeze) game.freezeT = FREEZE_START;
+  R.next = {}; R.retry = false;
+}
+function shopCleared() { // coins for the level, paid at once
+  const R = game.run;
+  R.gain = { clear: COINS.clear + COINS.level * R.room, time: Math.round(COINS.time * game.time / game.timeMax) };
+  R.coins += R.gain.clear + R.gain.time; R.earned += R.gain.clear + R.gain.time;
+}
+const shopRate = () => game.diff === 'hell' ? ECON.hell : 1;
+const upPrice = id => {
+  const own = Object.values(game.run.ups).reduce((a, b) => a + b, 0);
+  return Math.round(shopRate() * UP_PRICE[id] * (has(id) ? ECON.lv2 : 1) * ECON.more ** own);
+};
+const goodPrice = k => Math.round(shopRate() * GOODS[k].price(game.run.room, game.run.bought[k] || 0));
+const rerollPrice = () => 6 * 2 ** game.run.rolls;
+function stockUps() { // the abilities on offer; the ones that improve the dodge only come after it
+  const R = game.run, rnd = seeded(R.seed, R.room, R.rolls, 55), out = [];
+  const left = Object.keys(SHOP_UPS).filter(id => has(id) < upMax(id) && (has('roll') || (id !== 'trail' && id !== 'swift')));
+  const n = SHOP_SLOTS - R.stock.filter(s => s.good).length;
+  while (out.length < n && left.length) out.push(left.splice(Math.floor(rnd() * left.length), 1)[0]);
+  R.stock = R.stock.filter(s => s.good).concat(out.map(id => ({ id, price: upPrice(id) })));
+}
+function openShop() {
+  const R = game.run;
+  R.rolls = 0; R.early = -1; shopNote = null;
+  R.stock = Object.keys(GOODS).filter(k => k !== 'life' || D().maxLives > 1).map(good => ({ good, price: goodPrice(good) }));
+  stockUps();
+  game.parts = []; game.texts = []; setState('shop'); Snd.play('offer'); renderShop();
+  shopEl.scrollTop = 0; syncButtons();
+}
+// '' when it can be bought, otherwise why not
+function shopBlock(s) {
+  if (s.sold) return '已買';
+  if (s.good === 'life' && game.lives >= D().maxLives) return '命已滿';
+  if (s.good === 'shield' && (game.player.shield || has('guard'))) return '已有護盾';
+  return s.price > game.run.coins ? `還差 ${s.price - game.run.coins}` : '';
+}
+function shopReady() { // presses left over from the level or the result panel do nothing
+  const R = game.run, t = game.stateT;
+  if (game.state !== 'shop') return false;
+  if (t < 0.6 || t - R.early < 0.35 && t < 2.5) { R.early = t; return false; }
+  return true;
+}
+function buy(i) {
+  if (!shopReady()) return false;
+  const R = game.run, s = R.stock[i], why = s && shopBlock(s);
+  if (!s) return false;
+  if (why) { Snd.play('deny'); shopNote = [i, performance.now()]; renderShop(); return false; }
+  R.coins -= s.price; s.sold = true;
+  if (s.good) {
+    R.bought[s.good] = (R.bought[s.good] || 0) + 1;
+    if (s.good === 'life') game.lives++; else R.next[s.good] = true;
+  } else {
+    R.ups[s.id] = has(s.id) + 1;
+    if (s.id === 'roll') R.rollHint = true;
+    for (const q of R.stock) if (q.id && !q.sold) q.price = upPrice(q.id);
+  }
+  Snd.play('buy'); renderShop();
+  return true;
+}
+function reroll() {
+  if (!shopReady()) return false;
+  const R = game.run, c = rerollPrice();
+  if (c > R.coins) { Snd.play('deny'); return false; }
+  R.coins -= c; R.rolls++; stockUps(); Snd.play('ui'); renderShop();
+  return true;
+}
+function leaveShop() {
+  if (!shopReady()) return false;
+  const R = game.run; R.stock = []; R.room++;
+  loadLevel(R.room - 1, true); syncButtons();
+  return true;
+}
+
+// --- the shop itself is ordinary HTML, so it uses the whole screen and stays inside the safe area
+const shopEl = document.getElementById('shop'), shopGrid = document.getElementById('shopGrid');
+let shopNote = null;
+const icon = (d, col) => `<svg viewBox="-2 -2 28 28" style="color:${col}" aria-hidden="true"><path d="${d}"/></svg>`;
+function renderShop() {
+  const R = game.run, n = R.room + 1;
+  document.getElementById('shopCoins').textContent = R.coins;
+  document.getElementById('shopNext').textContent = `第 ${n} 關有 ${n} 顆球`;
+  document.getElementById('shopLives').textContent = game.lives;
+  const keep = [...shopGrid.children].indexOf(document.activeElement);
+  shopGrid.innerHTML = R.stock.map((s, i) => {
+    const U = s.good ? GOODS[s.good] : SHOP_UPS[s.id], lv = s.good ? 0 : has(s.id) - (s.sold ? 1 : 0), why = shopBlock(s), text = s.good ? U.text : U.lv[lv];
+    const tag = s.good ? '道具' : lv ? `升到 ${lv + 1} 級` : '能力';
+    return `<button class="card${why ? ' no' : ''}${s.sold ? ' sold' : ''}" data-i="${i}" aria-disabled="${!!why}" aria-label="${U.name}，${text}，${s.price} 金幣${why ? '，' + why : ''}" style="--c:${U.col}">` +
+      `<span class="top">${icon(U.icon, U.col)}<b>${U.name}</b><i class="tag">${tag}</i></span><span class="tx">${text}</span>` +
+      `<span class="bot"><span class="price"><i class="coin"></i>${s.price}</span><span class="why">${why}</span></span></button>`;
+  }).join('');
+  if (keep >= 0 && shopGrid.children[keep]) shopGrid.children[keep].focus(); // the list can get shorter
+  if (shopNote && performance.now() - shopNote[1] < 100 && shopGrid.children[shopNote[0]]) shopGrid.children[shopNote[0]].classList.add('shake');
+  const own = Object.keys(R.ups);
+  document.getElementById('shopOwn').innerHTML = own.length ? own.map(id => `<span title="${SHOP_UPS[id].name}">${icon(SHOP_UPS[id].icon, SHOP_UPS[id].col)}${SHOP_UPS[id].name}${upMax(id) > 1 ? ' ' + R.ups[id] : ''}</span>`).join('') : '<em>還沒有能力</em>';
+  const rr = document.getElementById('shopRoll'), more = R.stock.some(s => s.id);
+  rr.innerHTML = `換一批<i class="coin"></i>${rerollPrice()}`; rr.classList.toggle('no', rerollPrice() > R.coins); rr.style.visibility = more ? '' : 'hidden';
+}
+// a press counts only when it starts and ends on the same button; a scroll cancels it
+let shopDown = null;
+const shopAct = b => { Snd.init(); if (b.classList.contains('card')) buy(+b.dataset.i); else if (b.id === 'shopRoll') reroll(); else if (b.id === 'shopGo') leaveShop(); else if (b.id === 'shopSet') openPanel(settingsEl); };
+shopEl.addEventListener('pointerdown', e => { const b = e.target.closest('button'); shopDown = b && (b.dataset.i || b.id); if (e.pointerType !== 'mouse') enableTouchUI(); });
+shopEl.addEventListener('pointercancel', () => { shopDown = null; });
+shopEl.addEventListener('pointerup', e => { const b = e.target.closest('button'), k = shopDown; shopDown = null; if (b && k === (b.dataset.i || b.id)) shopAct(b); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+shopEl.addEventListener('click', e => { const b = e.target.closest('button'); if (e.detail === 0 && b) shopAct(b); }); // keyboard and screen readers
+function shopKey(e) {
+  const c = e.code, dir = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -9, KeyW: -9, ArrowDown: 9, KeyS: 9 }[c], all = [...shopGrid.children, document.getElementById('shopRoll'), document.getElementById('shopGo')];
+  const at = all.indexOf(document.activeElement);
+  if (dir || /^(Enter|Space)$/.test(c)) if (at < 0 || dir || e.repeat) e.preventDefault(); // a held key never buys twice
+  if (e.repeat) return;
+  const d = /^Digit([1-9])$/.exec(c);
+  if (d) buy(d[1] - 1);
+  else if (c === 'KeyR') reroll();
+  else if (c === 'KeyN') leaveShop();
+  else if (dir || (at < 0 && /^(Enter|Space)$/.test(c))) {
+    const cols = getComputedStyle(shopGrid).gridTemplateColumns.split(' ').length, cards = shopGrid.children.length;
+    let to = at < 0 ? 0 : Math.abs(dir) === 1 ? at + dir : at >= cards ? (dir < 0 ? cards - 1 : at) : at + Math.sign(dir) * cols;
+    if (to < 0) to = at; if (at < cards && to >= cards && Math.abs(dir) === 9) to = cards + 1;
+    all[Math.min(to, all.length - 1)].focus(); Snd.play('ui');
+  }
+}
+function shopRecord(k) { return store.get('splitsky.shop.best.' + k, null) || { level: 0, score: 0 }; }
+
 // --- layout of the mode selector, the cards and the buttons on the result screen
-const RUN_MODES = [['classic', '經典'], ['rogue', '強化闖關']];
+const RUN_MODES = [['classic', '經典'], ['rogue', '強化闖關'], ['shop', '越打越多']];
 function modePills() {
-  const small = W < 700, w = small ? 178 : 150, h = small ? 48 : 40, y = small ? 234 : 240;
-  return RUN_MODES.map(([k, name], i) => ({ k, name, x: W / 2 + (i - 1) * w, y: y - h / 2, w, h }));
+  const small = W < 700, w = small ? 119 : 100, h = small ? 48 : 40, y = small ? 234 : 240;
+  return RUN_MODES.map(([k, name], i) => ({ k, name, x: W / 2 + (i - 1.5) * w, y: y - h / 2, w, h }));
 }
 function cardRects() {
   if (W < 700) return [0, 1, 2].map(i => ({ x: 24, y: 106 + i * 110, w: W - 48, h: 98 }));
@@ -1542,8 +1789,9 @@ function setMode(m) {
   if (!RUN_MODES.some(r => r[0] === m)) return;
   game.mode = m; game.best = bestFor(game.diff); store.set('splitsky.mode', m);
 }
-const flipMode = () => { setMode(game.mode === 'rogue' ? 'classic' : 'rogue'); Snd.init(); Snd.play('ui'); };
-if (urlSeed !== null) { game.mode = 'rogue'; game.best = bestFor(game.diff); }
+const flipMode = () => { setMode(RUN_MODES[(RUN_MODES.findIndex(r => r[0] === game.mode) + 1) % RUN_MODES.length][0]); Snd.init(); Snd.play('ui'); };
+if (urlSeed !== null) game.mode = 'rogue';
+game.best = bestFor(game.diff);
 
 // ---------- drawing ----------
 function rr(x, y, w, h, r) {
@@ -1667,13 +1915,18 @@ function txt(s, x, y, size, col, align = 'center', weight = 700) {
   ctx.font = `${weight} ${size}px system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
   ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
 }
+function coin(x, y, r) {
+  ctx.fillStyle = '#ffc94d'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#a86f00'; ctx.lineWidth = r * 0.2; ctx.beginPath(); ctx.arc(x, y, r * 0.62, 0, Math.PI * 2); ctx.stroke();
+}
 function drawHUD() {
   // lives
   for (let i = 0; i < Math.min(game.lives, 6); i++) heart(22 + i * 20, 21, 14, '#ff5c86');
   if (game.lives > 6) txt('×' + game.lives, 22 + 6 * 20, 21, 13, '#ff9fb6', 'left');
   txt(String(game.score).padStart(6, '0'), W >= 700 ? 170 : 142, 21, 18, '#ffffff', 'left', 800);
-  if (W >= 700) txt('最高 ' + Math.max(game.best, game.score), 250, 21, 12, '#9aa3c7', 'left', 600);
-  txt(game.run ? `第 ${game.run.room} / ${ROOMS} 間` : `第 ${game.level + 1} 關 · ${LEVELS[game.level].name}`, W / 2, 21, 15, '#e8ecff');
+  if (W >= 700) txt(inShop() ? `最遠 ${Math.max(game.bestLv, game.run.room)} 關` : '最高 ' + Math.max(game.best, game.score), 250, 21, 12, '#9aa3c7', 'left', 600);
+  if (inShop()) { const x = W >= 700 ? 478 : 378; coin(x, 21, 8); txt(game.run.coins, x + 13, 21, 17, '#ffd76a', 'left', 800); }
+  txt(inShop() ? `第 ${game.run.room} 關 · ${game.run.room} 球` : game.run ? `第 ${game.run.room} / ${ROOMS} 間` : `第 ${game.level + 1} 關 · ${LEVELS[game.level].name}`, W / 2, 21, 15, '#e8ecff');
   // timer bar
   const f = clamp(game.time / game.timeMax, 0, 1);
   const low = game.time <= 10;
@@ -1695,7 +1948,7 @@ function drawHUD() {
     if (p.shield) chip('shield', null);
   }
   if (game.freezeT > 0) chip('freeze', game.freezeT / 4);
-  if (game.run && !['choose', 'gameover', 'victory'].includes(game.state)) drawOwned(W - 10, CEIL + 18, W < 700 ? 22 : 18, W < 700 ? 34 : 29, true);
+  if (game.run && !['choose', 'gameover', 'victory'].includes(game.state)) { const many = Object.keys(game.run.ups).length > 7; drawOwned(W - 10, CEIL + 18, W < 700 ? 22 : 18, W < 700 ? (many ? 31 : 34) : 29, true); }
 }
 function panel(h) {
   ctx.fillStyle = 'rgba(8,10,24,0.55)'; ctx.fillRect(0, 0, W, H);
@@ -1716,11 +1969,11 @@ function drawTitle(t) {
   txt('SPLITSKY', W / 2, y0, size, lg, 'center', 900);
   txt('裂 空 球', W / 2, y0 + 58, small ? 26 : 22, '#e8ecff', 'center', 600);
   const mp = modePills();
-  ctx.fillStyle = 'rgba(255,255,255,0.08)'; rr(mp[0].x, mp[0].y, mp[0].w * 2, mp[0].h, mp[0].h / 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; rr(mp[0].x, mp[0].y, mp[0].w * mp.length, mp[0].h, mp[0].h / 2); ctx.fill();
   for (const p of mp) {
     const sel = p.k === game.mode;
     if (sel) { ctx.fillStyle = '#e8ecff'; rr(p.x, p.y, p.w, p.h, p.h / 2); ctx.fill(); }
-    txt(p.name, p.x + p.w / 2, p.y + p.h / 2 + 1, small ? 23 : 18, sel ? '#141830' : '#b8c0e6', 'center', 800);
+    txt(p.name, p.x + p.w / 2, p.y + p.h / 2 + 1, small ? 23 : 19, sel ? '#141830' : '#b8c0e6', 'center', 800);
   }
   for (const p of diffPills()) {
     const d = DIFFS[p.k], sel = p.k === game.diff;
@@ -1732,12 +1985,13 @@ function drawTitle(t) {
   ctx.globalAlpha = 0.7 + 0.3 * Math.sin(t * 4);
   txt(isTouch() ? '點畫面開始' : '按 Enter 開始', W / 2, 395, small ? 27 : 22, '#ffffff', 'center', 700);
   ctx.globalAlpha = 1;
-  txt(`最高分 ${game.best}`, W / 2, 438, small ? 21 : 18, '#ffc94d', 'center', 700);
+  txt(game.mode !== 'shop' ? `最高分 ${game.best}` : game.bestLv ? `最遠第 ${game.bestLv} 關　${game.best} 分` : '還沒有紀錄', W / 2, 438, small ? 21 : 18, '#ffc94d', 'center', 700);
 }
 let shownT = 0;
 function draw(t) {
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
   if (game.state === 'title') { drawTitle(t); return; }
+  if (game.state === 'shop') { ctx.fillStyle = '#0d1122'; ctx.fillRect(0, 0, W, H); return; } // the shop covers it
   ctx.save();
   if (game.shake > 0) ctx.translate(rand(-1, 1) * game.shake * 18, rand(-1, 1) * game.shake * 18);
   if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0, W, H);
@@ -1758,8 +2012,13 @@ function draw(t) {
   for (const s of game.shots) if (game.run) drawRunShot(s); else drawShot(s);
   const frozen = game.freezeT > 0;
   for (const b of game.balls) drawBall(b, frozen);
+  if (inShop() && (game.state === 'ready' || game.run.mark > 0)) for (const b of game.balls) if (b.fresh) { // the ball this level added
+    const r = SIZES[b.s].r + 9 + Math.sin(t * 9) * 3;
+    ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.stroke();
+    txt('新', b.x, b.y + r + 14, W < 700 ? 22 : 17, '#ffd76a', 'center', 900);
+  }
   if (game.player && game.state !== 'gameover' && game.state !== 'choose') drawPlayer(game.player, t);
-  if (game.run) { drawRunFx(); if (game.player && game.state !== 'gameover' && game.state !== 'choose') drawDodgeBar(game.player); }
+  if (game.run) { drawRunFx(); if (game.player && game.state !== 'gameover' && game.state !== 'choose' && canDodge()) drawDodgeBar(game.player); }
   // particles
   for (const q of game.parts) {
     const a = clamp(q.life / q.max, 0, 1);
@@ -1772,7 +2031,7 @@ function draw(t) {
     }
   }
   ctx.globalAlpha = 1;
-  for (const tx of game.texts) { ctx.globalAlpha = clamp(tx.life / 0.5, 0, 1); txt(tx.txt, tx.x, tx.y, 14, tx.col, 'center', 800); }
+  for (const tx of game.texts) { ctx.globalAlpha = clamp(tx.life / 0.5, 0, 1); txt(tx.txt, tx.x, tx.y, tx.coin ? 16 : 14, tx.col, 'center', 800); if (tx.coin) coin(tx.x - 6 - tx.txt.length * 5, tx.y, 6); }
   ctx.globalAlpha = 1;
   if (game.run && game.run.slowT > 0 && !frozen) { ctx.fillStyle = 'rgba(185,168,255,0.07)'; ctx.fillRect(0, CEIL, W, FLOOR - CEIL); }
   if (frozen) { ctx.fillStyle = `rgba(185,168,255,${0.06 + Math.sin(t * 8) * 0.03})`; ctx.fillRect(0, CEIL, W, FLOOR - CEIL); }
@@ -1786,10 +2045,11 @@ function drawOverlay(t) {
   if (st === 'ready') {
     const a = clamp(Math.min(T / 0.25, (1.6 - T) / 0.3), 0, 1);
     ctx.globalAlpha = a;
-    txt(game.run ? `第 ${game.run.room} 間` : `第 ${game.level + 1} 關`, W / 2, H / 2 - 30, 44, '#ffffff', 'center', 900);
-    txt(game.run ? (T > 1.0 ? '開始！' : '準備') : LEVELS[game.level].name + (T > 1.0 ? '　開始！' : '　準備'), W / 2, H / 2 + 18, 20, '#ffc94d', 'center', 700);
+    txt(game.run && !game.run.shop ? `第 ${game.run.room} 間` : `第 ${game.level + 1} 關`, W / 2, H / 2 - 30, 44, '#ffffff', 'center', 900);
+    if (inShop()) txt(`${game.run.room} 顆球` + (game.balls.some(b => b.fresh) ? '，多了 1 顆' : ''), W / 2, H / 2 + 18, W < 700 ? 24 : 20, '#ffd76a', 'center', 700);
+    else txt(game.run ? (T > 1.0 ? '開始！' : '準備') : LEVELS[game.level].name + (T > 1.0 ? '　開始！' : '　準備'), W / 2, H / 2 + 18, 20, '#ffc94d', 'center', 700);
     txt(D().name + '難度', W / 2, H / 2 + 50, 14, D().col, 'center', 700);
-    if (game.run && game.run.room === 1) txt(isTouch() ? '手指往上快滑＝閃避' : '按 Shift 閃避', W / 2, H / 2 + 84, W < 700 ? 22 : 17, '#8df0c0', 'center', 700);
+    if (game.run && (game.run.shop ? game.run.rollHint : game.run.room === 1)) txt(isTouch() ? '手指往上快滑＝閃避' : '按 Shift 閃避', W / 2, H / 2 + 84, W < 700 ? 22 : 17, '#8df0c0', 'center', 700);
     ctx.globalAlpha = 1;
   } else if (st === 'paused') {
     panel(140);
@@ -1798,13 +2058,20 @@ function drawOverlay(t) {
   } else if (st === 'clear') {
     panel(200);
     txt('過關！', W / 2, H / 2 - 55, 42, '#5fd4b4', 'center', 900);
+    if (inShop()) {
+      const g = game.run.gain, big = W < 700;
+      txt(`過關 +${g.clear}　剩餘時間 +${g.time}`, W / 2, H / 2 - 7, big ? 22 : 18, '#e8ecff', 'center', 600);
+      txt(`金幣 ${game.run.coins}`, W / 2 + 12, H / 2 + 30, big ? 28 : 24, '#ffd76a', 'center', 800); coin(W / 2 - (big ? 42 : 36) - String(game.run.coins).length * (big ? 8 : 7), H / 2 + 30, big ? 11 : 9);
+      if (T > 0.8) txt(isTouch() ? '點一下進商店' : '按 Enter 進商店', W / 2, H / 2 + 72, big ? 19 : 15, '#9aa3c7', 'center', 500);
+      return;
+    }
     txt(`剩餘時間獎勵  +${Math.ceil(game.time) * 10}`, W / 2, H / 2 - 5, 18, '#e8ecff', 'center', 600);
     txt('分數 ' + game.score, W / 2, H / 2 + 28, 22, '#ffc94d', 'center', 800);
     if (T > 0.8) txt((game.run ? game.run.room >= ROOMS : game.level + 1 >= LEVELS.length) ? (isTouch() ? '點一下看結局' : '按 Enter 看結局') : hint, W / 2, H / 2 + 68, 14, '#9aa3c7', 'center', 500);
   } else if (st === 'timeup') {
     panel(150);
     txt('時間到！', W / 2, H / 2 - 20, 40, '#ff9f6e', 'center', 900);
-    txt(game.lives > 0 ? '失去一條命，重新挑戰' + (game.run ? '這一間' : '本關') : '沒有剩餘的命了', W / 2, H / 2 + 26, 16, '#e8ecff', 'center', 500);
+    txt(game.lives > 0 ? '失去一條命，重新挑戰' + (inShop() ? '這關，金幣回到開場時' : game.run ? '這一間' : '本關') : '沒有剩餘的命了', W / 2, H / 2 + 26, 16, '#e8ecff', 'center', 500);
   } else if (st === 'choose') drawChoose();
   else if (game.run && (st === 'gameover' || st === 'victory')) drawRunEnd();
   else if (st === 'gameover' || st === 'victory') {
@@ -1821,7 +2088,7 @@ function drawOverlay(t) {
 // ---------- drawing the roguelike mode ----------
 const upPaths = {};
 function drawUpIcon(id, x, y, sz, lv) { // lv: level dots under the icon
-  const U = UPS[id], k = sz / 24, P = upPaths[id] || (upPaths[id] = new Path2D(U.icon));
+  const U = SHOP_UPS[id], k = sz / 24, P = upPaths[id] || (upPaths[id] = new Path2D(U.icon));
   ctx.save(); ctx.translate(x - sz / 2, y - sz / 2); ctx.scale(k, k);
   ctx.fillStyle = 'rgba(10,12,28,0.85)'; rr(-3, -3, 30, 30, 8); ctx.fill();
   ctx.strokeStyle = U.col; ctx.lineWidth = 1.5; ctx.stroke();
@@ -1914,15 +2181,19 @@ function drawRunEnd() {
   const pw = small ? 540 : 480;
   ctx.fillStyle = 'rgba(20,24,48,0.95)'; rr(W / 2 - pw / 2, 50, pw, 412, 20); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1; ctx.stroke();
-  txt(win ? '全部通關！' : `到第 ${R.room} / ${ROOMS} 間`, W / 2, 94, 40, win ? '#ffc94d' : '#ff8fa8', 'center', 900);
+  txt(R.shop ? `撐到第 ${R.room} 關` : win ? '全部通關！' : `到第 ${R.room} / ${ROOMS} 間`, W / 2, 94, 40, win ? '#ffc94d' : '#ff8fa8', 'center', 900);
   txt(`分數 ${game.score}`, W / 2, 145, 30, '#ffffff', 'center', 800);
-  txt(game.newBest ? `★ ${D().name}新紀錄！` : `最高分（${D().name}） ${game.best}`, W / 2, 182, small ? 20 : 17, game.newBest ? '#ffc94d' : '#9aa3c7', 'center', 700);
+  txt(game.newBest ? `★ ${D().name}新紀錄！` : R.shop ? `最佳（${D().name}） 第 ${game.bestLv} 關 · ${game.best} 分` : `最高分（${D().name}） ${game.best}`, W / 2, 182, small ? 20 : 17, game.newBest ? '#ffc94d' : '#9aa3c7', 'center', 700);
   const step = small ? 100 : 88, ids = Object.keys(R.ups);
-  if (ids.length) {
+  if (R.shop) {
+    txt(ids.length ? '這一輪買的能力' : '這一輪沒買能力', W / 2, 222, small ? 19 : 15, '#9aa3c7', 'center', 600);
+    const half = ids.length > 7 ? Math.ceil(ids.length / 2) : ids.length; // two rows when there are many
+    ids.forEach((id, i) => { const row = i < half ? 0 : 1, n = row ? ids.length - half : half; drawUpIcon(id, W / 2 + (i - row * half - (n - 1) / 2) * 62, (ids.length > half ? 252 : 270) + row * 54, 32, R.ups[id]); });
+  } else if (ids.length) {
     txt('這一輪的強化', W / 2, 222, small ? 19 : 15, '#9aa3c7', 'center', 600);
     for (const o of drawOwned(W / 2, 266, 38, step)) txt(UPS[o.id].name, o.x, 320, small ? 20 : 17, '#e8ecff', 'center', 700);
   } else txt('還沒拿到強化', W / 2, 266, small ? 20 : 17, '#9aa3c7', 'center', 600);
-  txt(`種子 ${R.seed}　·　${D().name}`, W / 2, 361, small ? 19 : 15, '#9aa3c7', 'center', 600);
+  txt(R.shop ? `共賺 ${R.earned} 金幣　·　${D().name}` : `種子 ${R.seed}　·　${D().name}`, W / 2, 361, small ? 19 : 15, '#9aa3c7', 'center', 600);
   ctx.globalAlpha = T > 1 ? 1 : 0.35;
   for (const b of endButtons()) {
     const again = b.k === 'again';
@@ -1951,6 +2222,7 @@ requestAnimationFrame(frame);
 
 // test / debug hook (read-only use recommended)
 window.Splitsky = { ROOMS, ROOM_TABLE, UPS, UP_IDS, DODGE, CHAIN, MAX_PARTS, makeRoom, roomFault, makeChoices, openChoices, pickUpgrade, dodge, hitBall, popsOf, setMode, modePills, cardRects, endButtons, keys, touch, enterRoom, nextLevel, stepBall,
+  SHOP_ADD, SHOP_PLATS, SHOP_UPS, UP_PRICE, GOODS, COINS, SHOP_PACE, ECON, shopSpeed, shopSize, shopBalls, makeShopLevel, openShop, buy, reroll, leaveShop, shopBlock, upPrice, goodPrice, rerollPrice, renderShop, canDodge,
   diffPills, Snd, SFX, Music, TRACKS, FORM, LOOP, SECTION, drawBall, getW: () => W, resize, game, LEVELS, SIZES, DIFFS, setDifficulty, spawnItem, loadLevel, startGame, setState, update, makeBall, ctl, applyMode, BUILD, checkUpdate };
 })();
 </script>

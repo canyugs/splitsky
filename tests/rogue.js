@@ -155,7 +155,7 @@ module.exports = async function rogueSuite(browser, { URL, OUT, check, input, si
     check('rogue: clearing room 6 wins, Esc goes home', win === 'victory' && await g(() => Splitsky.game.state === 'title' && !Splitsky.game.run), win);
 
     // classic stays classic
-    await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForFunction(() => Splitsky.game.state === 'playing');
+    await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForFunction(() => Splitsky.game.state === 'playing'); // past the shop mode
     const c0 = await g(() => { Splitsky.game.player.invuln = 9; return Splitsky.game.player.x; }); await p.keyboard.press('ShiftLeft'); await sleep(200);
     const c1 = await g(() => { const G = Splitsky.game; return { x: G.player.x, cd: G.player.dodgeCd, run: G.run, best: G.best, n: G.balls.length }; });
     check('rogue: classic has no dodge and no upgrades', c1.x === c0 && c1.cd === 0 && c1.run === null && c1.best === 4321, JSON.stringify(c1));

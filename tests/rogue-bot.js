@@ -1,6 +1,7 @@
 // Runs inside the page. A bot for the roguelike mode that plays by the rules: it only moves, fires and dodges,
 // it can be hit, and it aims imperfectly. opt.casual: slow like a
 // beginner (decides every 0.2 s, acts 0.1 s late, looks less far ahead). opt: { seed, diff, ups, from, rooms, lives, pick, noDodge }
+// opt.shop: play the shop mode, value = how it buys: none, random, sense (lives first, then useful things), or a list of ids to buy in that order
 module.exports = function installBot() {
   const S = Splitsky, G = S.game, K = S.keys, FLOOR = 470;
   function rng(a) { return () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -8,7 +9,7 @@ module.exports = function installBot() {
   function think(R) {
     const look = R.o.casual ? 0.45 : 0.55;
     const p = G.player, slow = G.run.slowT > 0 ? 0.45 : 1, sp = 240 * [1, 1.05, 1.12][G.run.ups.swift || 0], W = S.getW(), solid = G.run.ups.pierce ? [] : G.plats;
-    const speed = G.freezeT > 0 ? 0 : S.DIFFS[G.diff].speed * slow;
+    const speed = G.freezeT > 0 ? 0 : S.DIFFS[G.diff].speed * slow * (G.run.shop ? S.shopSpeed(G.run.room) : 1);
     const path = G.balls.map(b => { // where each ball will be
       const c = { ...b, hitT: 0 }, out = [];
       for (let i = 0; i < N; i++) { out.push([c.x, c.y]); if (speed) { S.stepBall(c, DT * speed / 2, G.plats); S.stepBall(c, DT * speed / 2, G.plats); } }
@@ -39,32 +40,57 @@ module.exports = function installBot() {
       if (v > val) { val = v; act = a; R.t = t; }
     }
     const out = { left: act < 0, right: act > 0, dodge: 0 };
+    if (!S.canDodge()) R.o.noDodge = true; else if (R.o.shop) R.o.noDodge = false;
     if (R.t < (R.o.casual ? 0.4 : 0.24) && p.dodgeCd <= 0 && !(R.o.noDodge)) {
       const land = d => safeFor(s => cl(p.x + d * 174), 11);
       const l = land(-1), r = land(1);
       out.dodge = l > r ? -1 : r > l ? 1 : p.x > W / 2 ? -1 : 1;
     }
     // fire when a beam from here would meet a ball
-    if (G.run.ups.trail && !out.dodge && p.dodgeCd <= 0 && p.invuln <= 0) for (const d of [-1, 1]) { // roll under a ball that is about to land
+    if (G.run.ups.trail && !R.o.noDodge && !out.dodge && p.dodgeCd <= 0 && p.invuln <= 0) for (const d of [-1, 1]) { // roll under a ball that is about to land
       const under = path.some(q => q.slice(6, 18).some(([x, y]) => y > 415 && (x - p.x) * d > 20 && (x - p.x) * d < 170));
       if (under && safeFor(s => cl(p.x + d * 174), 11) > 0.55) { out.dodge = d; break; }
     }
-    if (G.run.ups.swift && !out.dodge && p.dodgeCd <= 0 && Math.abs(want - p.x) > 90 && safeFor(s => cl(p.x + Math.sign(want - p.x) * 174), 11) > 0.55) out.dodge = Math.sign(want - p.x);
+    if (G.run.ups.swift && !R.o.noDodge && !out.dodge && p.dodgeCd <= 0 && Math.abs(want - p.x) > 90 && safeFor(s => cl(p.x + Math.sign(want - p.x) * 174), 11) > 0.55) out.dodge = Math.sign(want - p.x);
     out.fire = path.some((q, j) => q.some(([x, y], i) => i * DT * 780 >= 432 - y - 20 && Math.abs(x - p.x) < S.SIZES[G.balls[j].s].r + 4 && !solid.some(z => p.x > z.x && p.x < z.x + z.w && z.y > y)));
     return out;
   }
   const act = (R, a) => { K.left = a.left; K.right = a.right; K.fire = a.fire; if (a.dodge && S.dodge(a.dodge)) R.dodges++; };
+  const WORTH = { roll: 5, slow: 8, gather: 4, arc: 10, twin: 9, blast: 7, guard: 14, heavy: 4, wall: 6, pierce: 2, combo: 4, swift: 2, trail: 6 };
+  function shopping(R, res, rnd) { // one visit
+    const o = R.o, run = G.run, how = o.shop, can = i => !S.shopBlock(run.stock[i]), idx = () => run.stock.map((s, i) => i).filter(can);
+    const take = i => { const s = run.stock[i], c = s.price; if (S.buy(i)) { res.picks.push(s.good || s.id); res.spent += c; return true; } return false; };
+    const ready = () => { G.stateT = 5; run.early = -1; };
+    ready(); res.purse.push(run.coins);
+    if (how === 'random') { for (let i = idx(); i.length && rnd() < 0.8; i = idx()) take(i[Math.floor(rnd() * i.length)]); }
+    else if (Array.isArray(how)) {
+      for (const id of how) { const i = run.stock.findIndex(s => (s.good || s.id) === id); if (i >= 0 && can(i)) take(i); }
+      if (o.roll) while (run.stock.every(s => !how.includes(s.id)) && how.some(id => S.SHOP_UPS[id]) && run.coins > S.rerollPrice() + 60 && S.reroll()) for (const id of how) { const i = run.stock.findIndex(s => s.id === id); if (i >= 0 && can(i)) take(i); }
+    } else if (how === 'sense') {
+      { const i = run.stock.findIndex(s => s.good === 'shield'); if (can(i) && (G.lives === 1 || run.stock[i].price < run.coins * 0.6)) take(i); }
+      const life = run.stock.findIndex(s => s.good === 'life'), low = G.lives <= 2;
+      if (life >= 0 && can(life) && low) take(life);
+      const save = life >= 0 && low && !run.stock[life].sold ? run.stock[life].price * 0.3 : 0;
+      for (;;) { // the ability with the most worth for its price
+        const i = idx().filter(i => run.stock[i].id && run.stock[i].price <= run.coins - save).sort((a, b) => WORTH[run.stock[b].id] / run.stock[b].price - WORTH[run.stock[a].id] / run.stock[a].price)[0];
+        if (i === undefined || !take(i)) break;
+      }
+      for (const g of ['life', 'shield', 'freeze', 'time']) { const i = run.stock.findIndex(s => s.good === g); if (i >= 0 && can(i) && run.stock[i].price < run.coins * (g === 'life' ? 1 : 0.5)) take(i); }
+    }
+    ready(); S.leaveShop();
+  }
   window.playRun = o => {
-    const rnd = rng(o.seed * 7 + 3), real = Math.random; Math.random = rnd; // repeatable
-    const R = { noise: 0, dodges: 0, o }, res = { rooms: [], picks: [], bad: 0, maxParts: 0, maxBalls: 0, maxShots: 0, hits: 0 };
+    const rnd = rng(o.seed * 7 + 3), real = Math.random; Math.random = rng(o.seed * 11 + 5); // repeatable: the bot's own dice, apart from those of particles and sounds
+    G.shake = 0;
+    const R = { noise: 0, dodges: 0, o }, res = { rooms: [], picks: [], bad: 0, maxParts: 0, maxBalls: 0, maxShots: 0, hits: 0, purse: [], spent: 0 };
     try {
-      S.setMode('rogue'); S.setDifficulty(o.diff || 'normal'); S.startGame();
+      S.setMode(o.shop ? 'shop' : 'rogue'); S.setDifficulty(o.diff || 'normal'); S.startGame();
       G.run.seed = o.seed; G.run.room = o.from || 1; G.run.ups = { ...(o.ups || {}) }; G.lives = o.lives || G.lives;
       S.loadLevel(G.run.room - 1, false);
       let plan = null, steps = 0, t = 0, pops = 0, total = 0, vanish = 0;
       const mass = () => G.balls.reduce((a, b) => a + S.popsOf(b.s), 0);
       let m = mass(), lives = G.lives;
-      while (steps++ < 60 * 60 * 20) {
+      while (steps++ < 60 * 60 * (o.shop ? 90 : 20)) {
         const st = G.state;
         if (st === 'playing') {
           const every = o.casual ? 12 : 6;
@@ -82,9 +108,10 @@ module.exports = function installBot() {
         if (st === 'playing' && G.state === 'clear') { res.rooms.push(+t.toFixed(1)); t = 0; if (o.rooms && res.rooms.length >= o.rooms) break; }
         if (st === 'playing' && G.state === 'timeup') { res.timeups = (res.timeups || 0) + 1; t = 0; }
         if (G.state === 'choose') { G.stateT = 1; const c = G.run.choices, i = o.pick ? Math.max(0, c.findIndex(id => o.pick.includes(id))) : Math.floor(rnd() * c.length); res.picks.push(c[i]); S.pickUpgrade(i); t = 0; m = 1e9; }
+        if (G.state === 'shop') { if (o.stop && G.run.room >= o.stop) break; shopping(R, res, rnd); t = 0; m = 1e9; }
         if (G.state === 'gameover' || G.state === 'victory') break;
       }
-      res.end = G.state; res.room = G.run.room; res.score = G.score; res.dodges = R.dodges; res.lives = G.lives;
+      res.end = G.state; res.room = G.run.room; res.earned = G.run.earned; res.ups = { ...G.run.ups }; res.score = G.score; res.dodges = R.dodges; res.lives = G.lives;
     } finally { Math.random = real; K.left = K.right = K.fire = false; }
     return res;
   };
