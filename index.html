@@ -2007,6 +2007,10 @@ function drawField(t) {
     ctx.stroke();
   }
 }
+const shades = [], BAND = (() => { // where the edges of the ring (radius 1.45 and 1.79, centre 1.5 above) meet the edge of the ball
+  const y = q => (q * q - 3.25) / 3, at = q => Math.asin(y(q)), from = q => Math.atan2(y(q) + 1.5, Math.sqrt(1 - y(q) ** 2));
+  return { a1: at(1.45), a2: at(1.79), b1: from(1.45), b2: from(1.79) };
+})();
 function drawBall(b, frozen) {
   const S = SIZES[b.s], r = S.r, [base, light, dark] = BCOL[b.s];
   // floor shadow
@@ -2026,17 +2030,14 @@ function drawBall(b, frozen) {
   }
   // body: a perfect circle whose radius is the collision radius
   ctx.fillStyle = base; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-  ctx.save(); ctx.clip();
-  // painted band, rolls with the ball
-  ctx.save(); ctx.rotate(b.rot);
-  ctx.strokeStyle = light; ctx.lineWidth = r * 0.34;
-  ctx.beginPath(); ctx.arc(0, -r * 1.5, r * 1.62, 0, Math.PI * 2); ctx.stroke();
-  ctx.restore();
+  // painted band, rolls with the ball: the part of a big ring that lies on the ball, as one shape, because clipping every ball is slow
+  ctx.rotate(b.rot); ctx.fillStyle = light; ctx.beginPath();
+  ctx.arc(0, 0, r, BAND.a1, BAND.a2); ctx.arc(0, -r * 1.5, r * 1.79, BAND.b2, Math.PI - BAND.b2);
+  ctx.arc(0, 0, r, Math.PI - BAND.a2, Math.PI - BAND.a1); ctx.arc(0, -r * 1.5, r * 1.45, Math.PI - BAND.b1, BAND.b1, true);
+  ctx.fill(); ctx.rotate(-b.rot);
   // fixed light from the upper left: soft shade on the lower right
-  const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.5, -r * 0.3, -r * 0.35, r * 1.5);
-  g.addColorStop(0, dark + '00'); g.addColorStop(1, dark + 'e6');
-  ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r * 2);
-  ctx.restore();
+  if (!shades[b.s]) { const g = shades[b.s] = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.5, -r * 0.3, -r * 0.35, r * 1.5); g.addColorStop(0, dark + '00'); g.addColorStop(1, dark + 'e6'); }
+  ctx.fillStyle = shades[b.s]; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
   // rim, drawn inside the radius so the outline never exceeds the hit area
   const lw = Math.max(1.2, r * 0.06);
   ctx.strokeStyle = light; ctx.globalAlpha = 0.7 * see; ctx.lineWidth = lw;
